@@ -202,5 +202,3 @@ ci: 为 M1 部署增加生产环境人工审批
 
 修改 `AGENTS.md` 须走合并请求，至少 2 名 reviewer，提交说明讲清改了什么、为什么。
 ```
-
-需要我接着生成配套的 `.github/PULL_REQUEST_TEMPLATE.md` 和 `CODEOWNERS` 模板吗？这两个和 `AGENTS.md` 的评审规则是配套的。
