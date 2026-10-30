@@ -12,6 +12,14 @@ class Settings(BaseSettings):
     service_tokens: str = "dev-d-token,dev-m1-token,dev-m2-token,dev-m3-token"
     session_ttl_minutes: int = 480
     seed_admin_password: str = "ChangeMe123!"
+    notification_channel: str = "console"
+    notification_max_attempts: int = 3
+    smtp_host: str = "localhost"
+    smtp_port: int = 25
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "noreply@example.invalid"
+    smtp_use_tls: bool = False
 
     @property
     def valid_service_tokens(self) -> set[str]:

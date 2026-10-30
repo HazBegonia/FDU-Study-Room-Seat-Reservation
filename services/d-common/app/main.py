@@ -7,6 +7,7 @@ from starlette.responses import Response
 
 from app.catalog.router import router as catalog_router
 from app.identity.router import router as identity_router
+from app.notification.router import router as notification_router
 from app.shared.config import get_settings
 from app.shared.errors import ApiError, api_error_handler, validation_error_handler
 
@@ -33,6 +34,7 @@ app.add_exception_handler(ApiError, api_error_handler)  # type: ignore[arg-type]
 app.add_exception_handler(RequestValidationError, validation_error_handler)  # type: ignore[arg-type]
 app.include_router(identity_router)
 app.include_router(catalog_router)
+app.include_router(notification_router)
 
 
 @app.get("/health", tags=["system"])

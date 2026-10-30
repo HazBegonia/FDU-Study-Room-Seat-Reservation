@@ -131,6 +131,7 @@ components:
         event_id: {type: string}
         source: {type: string, example: m1}
         recipient_id: {type: integer}
+        recipient_address: {type: [string, 'null'], maxLength: 255}
         type:
           type: string
           enum: [BOOKING_REMINDER, BOOKING_NO_SHOW, APPLICATION_RESULT, REPAIR_UPDATE]
