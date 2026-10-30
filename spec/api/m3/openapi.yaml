@@ -1,0 +1,366 @@
+openapi: 3.1.0
+info:
+  title: M3 物业报修工单 API
+  version: 0.1.0
+  description: |
+    故障上报、派单、维修、验收与评价。
+    维修开始和验收通过时调用 M1 写入/释放座位限制。
+    通用约定见 spec/api/common/conventions.md。
+servers:
+  - url: http://localhost:8003
+    description: 本地开发
+tags:
+  - name: orders
+    description: 报修工单
+paths:
+  /api/v1/orders:
+    post:
+      tags: [orders]
+      summary: 上报故障
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateOrderRequest'}
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      tags: [orders]
+      summary: 全部工单
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [REPORTED, ASSIGNED, IN_PROGRESS, COMPLETED, ACCEPTED, RATED, CANCELLED]
+        - name: assignee_id
+          in: query
+          schema: {type: integer}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: 工单列表
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /api/v1/orders/me:
+    get:
+      tags: [orders]
+      summary: 本人上报的工单
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [REPORTED, ASSIGNED, IN_PROGRESS, COMPLETED, ACCEPTED, RATED, CANCELLED]
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: 工单列表
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/orders/{id}:
+    get:
+      tags: [orders]
+      summary: 工单详情
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: 工单详情
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/orders/{id}/assign:
+    post:
+      tags: [orders]
+      summary: 派单
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignRequest'}
+      responses:
+        '200':
+          description: 派单成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/orders/{id}/start:
+    post:
+      tags: [orders]
+      summary: 开始维修
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: 已进入维修中
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/DependencyUnavailable'}
+  /api/v1/orders/{id}/complete:
+    post:
+      tags: [orders]
+      summary: 提交完工
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompleteRequest'}
+      responses:
+        '200':
+          description: 已提交完工
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/orders/{id}/accept:
+    post:
+      tags: [orders]
+      summary: 验收
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AcceptRequest'}
+      responses:
+        '200':
+          description: 验收通过
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/DependencyUnavailable'}
+  /api/v1/orders/{id}/rate:
+    post:
+      tags: [orders]
+      summary: 评价
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RateRequest'}
+      responses:
+        '200':
+          description: 评价成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Rating'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/orders/{id}/cancel:
+    post:
+      tags: [orders]
+      summary: 取消工单
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: 取消成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Order'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/DependencyUnavailable'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    Unauthorized:
+      description: 未认证或会话失效
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: 无权限或超出数据范围
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: 并发冲突或状态不允许
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    ValidationError:
+      description: 业务校验失败
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    DependencyUnavailable:
+      description: 依赖服务不可用
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        request_id: {type: string}
+        details: {type: object, additionalProperties: true}
+    PageMeta:
+      type: object
+      required: [page, page_size, total]
+      properties:
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    Order:
+      type: object
+      required: [id, reporter_id, space_id, description, status, priority]
+      properties:
+        id: {type: integer}
+        reporter_id: {type: integer}
+        space_id: {type: integer}
+        seat_id: {type: [integer, 'null']}
+        description: {type: string}
+        status:
+          type: string
+          enum: [REPORTED, ASSIGNED, IN_PROGRESS, COMPLETED, ACCEPTED, RATED, CANCELLED]
+        priority: {type: string, enum: [LOW, NORMAL, HIGH]}
+        assignee_id: {type: [integer, 'null']}
+        assigned_at: {type: [string, 'null'], format: date-time}
+        started_at: {type: [string, 'null'], format: date-time}
+        completed_at: {type: [string, 'null'], format: date-time}
+        accepted_at: {type: [string, 'null'], format: date-time}
+        created_at: {type: string, format: date-time}
+    OrderPage:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: {$ref: '#/components/schemas/Order'}
+    CreateOrderRequest:
+      type: object
+      required: [space_id, description]
+      properties:
+        space_id: {type: integer}
+        seat_id: {type: [integer, 'null']}
+        description: {type: string, minLength: 1, maxLength: 500}
+        priority: {type: string, enum: [LOW, NORMAL, HIGH], default: NORMAL}
+    AssignRequest:
+      type: object
+      required: [assignee_id]
+      properties:
+        assignee_id: {type: integer}
+    CompleteRequest:
+      type: object
+      properties:
+        note: {type: string, maxLength: 500}
+    AcceptRequest:
+      type: object
+      properties:
+        comment: {type: string, maxLength: 500}
+    RateRequest:
+      type: object
+      required: [score]
+      properties:
+        score: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: string, maxLength: 500}
+    Rating:
+      type: object
+      required: [order_id, score]
+      properties:
+        order_id: {type: integer}
+        score: {type: integer, minimum: 1, maximum: 5}
+        comment: {type: [string, 'null']}
+        created_at: {type: string, format: date-time}
