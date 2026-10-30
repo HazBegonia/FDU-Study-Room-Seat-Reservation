@@ -47,7 +47,7 @@
 │   ├── config.yaml              # OpenSpec 项目上下文与规则
 │   ├── changes/                 # 变更提案、设计、任务与归档
 │   └── specs/                   # OpenSpec 能力规格
-├── services/                    # Go 后端模块（待实现）
+├── services/                    # 后端模块（待实现）
 │   ├── m1-seat-booking/         # M1 自习座位预约
 │   ├── m2-room-booking/         # M2 整教室预约与审批
 │   ├── m3-repair/               # M3 物业报修工单
