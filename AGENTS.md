@@ -107,14 +107,21 @@ D 按子域拆分为 RBAC、主数据、通知、审计四部分，每个子域�
 │   ├── changes/
 │   └── specs/
 ├── services/
-│   ├── m1-seat-booking/       # M1 后端
-│   ├── m2-room-booking/       # M2 后端
-│   ├── m3-repair/             # M3 后端
+│   ├── m1-seat-booking/       # M1 后端（app/ + tests/）
+│   ├── m2-room-booking/       # M2 后端（app/ + tests/）
+│   ├── m3-repair/             # M3 后端（app/ + tests/）
 │   └── d-common/              # 公共层 D，按子域拆分
-│       ├── identity/          # RBAC 身份与权限
-│       ├── catalog/           # 空间与座位主数据
-│       ├── notification/      # 通知服务
-│       └── audit/             # 操作审计
+│       ├── app/
+│       │   ├── main.py        # FastAPI 入口
+│       │   ├── shared/        # 配置、数据库、错误、安全
+│       │   ├── identity/      # RBAC 身份与权限
+│       │   ├── catalog/       # 空间与座位主数据
+│       │   ├── notification/  # 通知服务
+│       │   └── audit/         # 操作审计
+│       ├── tests/
+│       ├── alembic.ini
+│       ├── pyproject.toml
+│       └── Dockerfile
 ├── web/                       # Vue 前端
 ├── migrations/
 │   ├── versions/              # Alembic 迁移脚本
@@ -129,6 +136,7 @@ D 按子域拆分为 RBAC、主数据、通知、审计四部分，每个子域�
 **文件归位规则：**
 
 - 业务代码只放在对应模块目录内，不跨模块共享内部实现。
+- 模块单元与接口测试放 `services/<模块>/tests/`；跨模块集成与端到端测试放根目录 `tests/`。
 - 跨模块、跨子域调用只能使用 `spec/api/` 中定义的公开接口。
 - 表结构变更只放 `migrations/versions/`；种子数据只放 `migrations/seed/`。
 - 需求、接口契约、决策记录分别放 `spec/requirements/`、`spec/api/`、`spec/decisions/`。

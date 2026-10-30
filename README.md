@@ -13,8 +13,9 @@
 ├── AGENTS.md                     # 项目约定与 AI 协作规则
 ├── README.md                     # 项目介绍与目录导航
 ├── .gitignore                    # Git 忽略规则
+├── .env.example                  # 环境变量示例
 ├── .github/
-│   └── workflows/                # GitHub Actions 工作流目录（待配置）
+│   └── workflows/                # GitHub Actions 工作流
 ├── docs/                         # 设计草案、开发说明和课程材料
 │   ├── 仓库文件组织计划.md        # 文件迁移、目录归属与实施计划
 │   ├── m1/                       # M1 需求、架构、API、开发计划草案
@@ -25,7 +26,7 @@
 │   └── ethics/                   # 开发过程中的工程伦理记录
 ├── raw/
 │   └── course/                   # 课程任务书等原始材料
-├── spec/                         # 正式需求、接口契约和架构决策（待编写）
+├── spec/                         # 正式需求、接口契约和架构决策
 │   ├── requirements/
 │   │   ├── m1/
 │   │   ├── m2/
@@ -37,7 +38,7 @@
 │   │   ├── m3/
 │   │   └── d/
 │   │       ├── identity/         # 身份与权限契约
-│   │       ├── resource/         # 空间与座位主数据契约
+│   │       ├── catalog/          # 空间与座位主数据契约
 │   │       ├── notification/     # 通知契约
 │   │       └── audit/            # 审计契约
 │   └── decisions/               # 架构决策记录（ADR）
@@ -45,16 +46,22 @@
 │   ├── config.yaml              # OpenSpec 项目上下文与规则
 │   ├── changes/                 # 变更提案、设计、任务与归档
 │   └── specs/                   # OpenSpec 能力规格
-├── services/                    # 后端模块（待实现）
-│   ├── m1-seat-booking/         # M1 自习座位预约
-│   ├── m2-room-booking/         # M2 整教室预约与审批
-│   ├── m3-repair/               # M3 物业报修工单
-│   └── d-common/
-│       └── internal/
-│           ├── identity/        # 身份与权限
-│           ├── resource/        # 空间与座位主数据
-│           ├── notification/    # 通知受理与投递
-│           └── audit/           # 操作审计
+├── services/                    # 后端模块
+│   ├── m1-seat-booking/         # M1 自习座位预约（app/ + tests/）
+│   ├── m2-room-booking/         # M2 整教室预约与审批（app/ + tests/）
+│   ├── m3-repair/               # M3 物业报修工单（app/ + tests/）
+│   └── d-common/                # 公共层 D
+│       ├── app/
+│       │   ├── main.py          # FastAPI 入口
+│       │   ├── shared/          # 配置、数据库、错误、安全
+│       │   ├── identity/        # 身份与权限
+│       │   ├── catalog/         # 空间与座位主数据
+│       │   ├── notification/    # 通知受理与投递
+│       │   └── audit/           # 操作审计
+│       ├── tests/               # 模块单元与接口测试
+│       ├── alembic.ini
+│       ├── pyproject.toml
+│       └── Dockerfile
 ├── web/                         # Vue 前端（待实现）
 │   └── src/
 │       ├── modules/
@@ -65,14 +72,17 @@
 │       ├── components/          # 跨模块 UI 组件
 │       ├── router/              # 路由组装
 │       └── lib/                 # 请求客户端等技术基础
-├── migrations/                  # 版本化数据库迁移（待编写）
+├── migrations/                  # 版本化数据库迁移
+│   ├── env.py                   # Alembic 环境
+│   ├── script.py.mako           # 迁移模板
+│   ├── versions/<服务>/          # 版本化迁移脚本
 │   └── seed/                    # 幂等种子数据
 ├── tests/
 │   ├── integration/             # 跨模块集成测试
 │   ├── e2e/                     # 端到端流程测试
 │   └── fixtures/                # 测试数据
 ├── deploy/
-│   ├── docker/                  # Dockerfile、Compose（待配置）
+│   ├── docker/                  # Compose、MySQL 初始化
 │   └── github-actions/          # 流水线辅助脚本，不存放工作流副本
 └── wiki/
     ├── index.md                 # 知识库索引
@@ -83,7 +93,7 @@
 
 - `docs/` 保存设计讨论、草案和汇报材料；经评审的需求、API 契约与 ADR 放入 `spec/`。
 - `openspec/changes/` 管理具体变更的规划与任务，能力规格通过需求编号关联 `spec/`，不自行替代正式基线。
-- 后端代码放入对应 `services/` 模块，前端业务代码放入 `web/src/modules/`。D 按四个子域组织，部署进程数和启动入口仍待团队统一。
+- 后端代码放入对应 `services/<模块>/app/`，模块测试放 `services/<模块>/tests/`；前端业务代码放入 `web/src/modules/`。D 按四个子域组织，作为单个服务部署。
 - 模块单元测试靠近被测代码；根目录 `tests/` 用于跨模块集成、端到端验证及共享测试数据。
 - GitHub Actions 工作流放入 `.github/workflows/`，部署文件放入 `deploy/`，数据库变更通过 `migrations/` 中的版本化脚本管理。
 
