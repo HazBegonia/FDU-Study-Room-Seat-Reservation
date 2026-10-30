@@ -1,0 +1,402 @@
+openapi: 3.1.0
+info:
+  title: D 身份与权限 API
+  version: 0.1.0
+  description: |
+    本地账号登录、会话、用户、角色与权限、服务校验。
+    通用约定见 spec/api/common/conventions.md。
+servers:
+  - url: http://localhost:8000
+    description: 本地开发
+tags:
+  - name: auth
+    description: 登录与会话
+  - name: users
+    description: 用户管理
+  - name: roles
+    description: 角色与授权
+  - name: internal
+    description: 服务间校验
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: 本地登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LoginRequest'}
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: 退出并撤销当前会话
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: 已退出
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      summary: 当前用户身份
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 当前用户
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/users:
+    get:
+      tags: [users]
+      summary: 用户列表
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: department_id
+          in: query
+          schema: {type: integer}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: 用户列表
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [users]
+      summary: 创建用户
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateUserRequest'}
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/users/{id}:
+    patch:
+      tags: [users]
+      summary: 更新用户
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateUserRequest'}
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/roles:
+    get:
+      tags: [roles]
+      summary: 角色列表
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 角色列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Role'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [roles]
+      summary: 创建角色
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateRoleRequest'}
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Role'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/roles/{id}/permissions:
+    put:
+      tags: [roles]
+      summary: 设置角色权限
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RolePermissionsRequest'}
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Role'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /api/v1/users/{id}/roles:
+    post:
+      tags: [roles]
+      summary: 授予角色
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignRoleRequest'}
+      responses:
+        '200':
+          description: 授权成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /internal/v1/auth/introspect:
+    post:
+      tags: [internal]
+      summary: 校验用户会话
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntrospectRequest'}
+      responses:
+        '200':
+          description: 校验结果
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntrospectResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    serviceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+  responses:
+    Unauthorized:
+      description: 未认证或会话失效
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: 无权限或超出数据范围
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: 冲突
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    ValidationError:
+      description: 校验失败
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        request_id: {type: string}
+        details: {type: object, additionalProperties: true}
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string}
+        password: {type: string, format: password}
+    Session:
+      type: object
+      required: [token, token_type, expires_at, user]
+      properties:
+        token: {type: string}
+        token_type: {type: string, enum: [Bearer]}
+        expires_at: {type: string, format: date-time}
+        user: {$ref: '#/components/schemas/User'}
+    User:
+      type: object
+      required: [id, username, display_name, status]
+      properties:
+        id: {type: integer}
+        username: {type: string}
+        display_name: {type: string}
+        department_id: {type: [integer, 'null']}
+        status: {type: string, enum: [ENABLED, DISABLED]}
+        roles:
+          type: array
+          items: {$ref: '#/components/schemas/RoleSummary'}
+    RoleSummary:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: {type: integer}
+        code: {type: string}
+        name: {type: string}
+        scope_type: {type: string, enum: [global, department, space]}
+        scope_id: {type: [integer, 'null']}
+    UserPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/User'}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    CreateUserRequest:
+      type: object
+      required: [username, password, display_name]
+      properties:
+        username: {type: string, minLength: 3, maxLength: 64}
+        password: {type: string, format: password, minLength: 8}
+        display_name: {type: string}
+        department_id: {type: [integer, 'null']}
+    UpdateUserRequest:
+      type: object
+      properties:
+        display_name: {type: string}
+        department_id: {type: [integer, 'null']}
+        status: {type: string, enum: [ENABLED, DISABLED]}
+    Role:
+      type: object
+      required: [id, code, name, permissions]
+      properties:
+        id: {type: integer}
+        code: {type: string}
+        name: {type: string}
+        permissions:
+          type: array
+          items: {$ref: '#/components/schemas/Permission'}
+    Permission:
+      type: object
+      required: [code, name, module]
+      properties:
+        code: {type: string, example: m1.booking.create}
+        name: {type: string}
+        module: {type: string, enum: [M1, M2, M3, D]}
+    CreateRoleRequest:
+      type: object
+      required: [code, name, permission_codes]
+      properties:
+        code: {type: string}
+        name: {type: string}
+        permission_codes:
+          type: array
+          items: {type: string}
+    RolePermissionsRequest:
+      type: object
+      required: [permission_codes]
+      properties:
+        permission_codes:
+          type: array
+          items: {type: string}
+    AssignRoleRequest:
+      type: object
+      required: [role_id, scope_type]
+      properties:
+        role_id: {type: integer}
+        scope_type: {type: string, enum: [global, department, space]}
+        scope_id: {type: [integer, 'null']}
+    IntrospectRequest:
+      type: object
+      required: [token]
+      properties:
+        token: {type: string}
+    IntrospectResponse:
+      type: object
+      required: [valid]
+      properties:
+        valid: {type: boolean}
+        user_id: {type: [integer, 'null']}
+        department_id: {type: [integer, 'null']}
+        roles:
+          type: array
+          items: {type: string}
+        permissions:
+          type: array
+          items: {type: string}
+        scopes:
+          type: array
+          items:
+            type: object
+            properties:
+              scope_type: {type: string, enum: [global, department, space]}
+              scope_id: {type: [integer, 'null']}
+        expires_at: {type: [string, 'null'], format: date-time}

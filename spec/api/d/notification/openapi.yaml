@@ -1,0 +1,170 @@
+openapi: 3.1.0
+info:
+  title: D 通知服务 API
+  version: 0.1.0
+  description: |
+    通知受理、去重、投递状态与结果查询。
+    通用约定见 spec/api/common/conventions.md。
+servers:
+  - url: http://localhost:8000
+    description: 本地开发
+tags:
+  - name: notifications
+    description: 通知
+  - name: internal
+    description: 服务间受理
+paths:
+  /internal/v1/notifications:
+    post:
+      tags: [internal]
+      summary: 受理通知
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationRequest'}
+      responses:
+        '201':
+          description: 已受理
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notification'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /api/v1/notifications/{id}:
+    get:
+      tags: [notifications]
+      summary: 通知详情
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: 通知详情
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notification'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/v1/me/notifications:
+    get:
+      tags: [notifications]
+      summary: 本人通知
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, RETRYING, ACCEPTED, FAILED, EXPIRED]
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: 通知列表
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    serviceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+  responses:
+    Unauthorized:
+      description: 未认证或会话失效
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: 无权限或超出数据范围
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: 通知不存在
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: 同一事件内容冲突
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    ValidationError:
+      description: 校验失败
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        request_id: {type: string}
+        details: {type: object, additionalProperties: true}
+    NotificationRequest:
+      type: object
+      required: [event_id, source, recipient_id, type]
+      properties:
+        event_id: {type: string}
+        source: {type: string, example: m1}
+        recipient_id: {type: integer}
+        type:
+          type: string
+          enum: [BOOKING_REMINDER, BOOKING_NO_SHOW, APPLICATION_RESULT, REPAIR_UPDATE]
+        object_type: {type: string}
+        object_id: {type: string}
+        content:
+          type: object
+          additionalProperties: true
+        expires_at: {type: [string, 'null'], format: date-time}
+    Notification:
+      type: object
+      required: [id, event_id, source, recipient_id, type, status, created_at]
+      properties:
+        id: {type: integer}
+        event_id: {type: string}
+        source: {type: string}
+        recipient_id: {type: integer}
+        type: {type: string}
+        object_type: {type: [string, 'null']}
+        object_id: {type: [string, 'null']}
+        content: {type: object, additionalProperties: true}
+        status:
+          type: string
+          enum: [PENDING, RETRYING, ACCEPTED, FAILED, EXPIRED]
+        attempts: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    NotificationPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Notification'}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}

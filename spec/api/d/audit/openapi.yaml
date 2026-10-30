@@ -1,0 +1,160 @@
+openapi: 3.1.0
+info:
+  title: D 操作审计 API
+  version: 0.1.0
+  description: |
+    审计事件受理、去重与受限查询。
+    通用约定见 spec/api/common/conventions.md。
+servers:
+  - url: http://localhost:8000
+    description: 本地开发
+tags:
+  - name: audit
+    description: 审计
+  - name: internal
+    description: 服务间事件受理
+paths:
+  /internal/v1/audit/events:
+    post:
+      tags: [internal]
+      summary: 受理审计事件
+      security:
+        - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AuditEventRequest'}
+      responses:
+        '201':
+          description: 已受理
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuditEvent'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /api/v1/audit/events:
+    get:
+      tags: [audit]
+      summary: 查询审计事件
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: actor_id
+          in: query
+          schema: {type: integer}
+        - name: action
+          in: query
+          schema: {type: string}
+        - name: object_type
+          in: query
+          schema: {type: string}
+        - name: object_id
+          in: query
+          schema: {type: string}
+        - name: from
+          in: query
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          schema: {type: string, format: date-time}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: 审计事件列表
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuditEventPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    serviceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+  responses:
+    Unauthorized:
+      description: 未认证或会话失效
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: 无权限或超出数据范围
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: 同一事件内容冲突
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    ValidationError:
+      description: 校验失败或包含敏感字段
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        request_id: {type: string}
+        details: {type: object, additionalProperties: true}
+    AuditEventRequest:
+      type: object
+      required: [event_id, source, actor_type, actor_id, action, object_type, object_id, result, occurred_at]
+      properties:
+        event_id: {type: string}
+        source: {type: string, example: m1}
+        actor_type: {type: string, enum: [USER, SERVICE, SYSTEM]}
+        actor_id: {type: string}
+        action: {type: string, example: booking.create}
+        object_type: {type: string, example: booking}
+        object_id: {type: string}
+        result: {type: string, enum: [SUCCESS, FAILURE]}
+        change_summary:
+          type: object
+          additionalProperties: true
+        request_id: {type: string}
+        occurred_at: {type: string, format: date-time}
+    AuditEvent:
+      type: object
+      required: [id, event_id, source, actor_type, actor_id, action, object_type, object_id, result, occurred_at, received_at]
+      properties:
+        id: {type: integer}
+        event_id: {type: string}
+        source: {type: string}
+        actor_type: {type: string, enum: [USER, SERVICE, SYSTEM]}
+        actor_id: {type: string}
+        action: {type: string}
+        object_type: {type: string}
+        object_id: {type: string}
+        result: {type: string, enum: [SUCCESS, FAILURE]}
+        change_summary: {type: object, additionalProperties: true}
+        request_id: {type: string}
+        occurred_at: {type: string, format: date-time}
+        received_at: {type: string, format: date-time}
+    AuditEventPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/AuditEvent'}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}

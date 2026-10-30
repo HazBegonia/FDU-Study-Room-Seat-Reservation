@@ -1,0 +1,376 @@
+openapi: 3.1.0
+info:
+  title: D 空间与座位主数据 API
+  version: 0.1.0
+  description: |
+    空间、座位、开放规则与行政启停。
+    通用约定见 spec/api/common/conventions.md。
+servers:
+  - url: http://localhost:8000
+    description: 本地开发
+tags:
+  - name: spaces
+    description: 空间
+  - name: seats
+    description: 座位
+  - name: open-rules
+    description: 开放规则
+paths:
+  /api/v1/spaces:
+    get:
+      tags: [spaces]
+      summary: 空间列表
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: department_id
+          in: query
+          schema: {type: integer}
+        - name: category
+          in: query
+          schema: {type: string, enum: [public, department]}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: 空间列表
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpacePage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [spaces]
+      summary: 创建空间
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateSpaceRequest'}
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Space'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/spaces/{id}:
+    get:
+      tags: [spaces]
+      summary: 空间详情
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: 空间详情
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Space'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [spaces]
+      summary: 更新空间
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateSpaceRequest'}
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Space'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/spaces/{id}/seats:
+    get:
+      tags: [seats]
+      summary: 空间座位列表
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+        - name: socket_type
+          in: query
+          schema: {type: string, enum: [fixed, rail]}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: 座位列表
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SeatPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [seats]
+      summary: 创建座位
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateSeatRequest'}
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Seat'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/seats/{id}:
+    patch:
+      tags: [seats]
+      summary: 更新座位
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateSeatRequest'}
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Seat'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/spaces/{id}/open-rules:
+    get:
+      tags: [open-rules]
+      summary: 查询开放规则
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: 开放规则
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OpenRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [open-rules]
+      summary: 设置开放规则
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OpenRules'}
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OpenRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    Unauthorized:
+      description: 未认证或会话失效
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: 无权限或超出数据范围
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Conflict:
+      description: 编号冲突或版本冲突
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    ValidationError:
+      description: 业务校验失败
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [code, message, request_id]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        request_id: {type: string}
+        details: {type: object, additionalProperties: true}
+    Space:
+      type: object
+      required: [id, code, name, category, status, version]
+      properties:
+        id: {type: integer}
+        code: {type: string}
+        name: {type: string}
+        department_id: {type: [integer, 'null']}
+        category: {type: string, enum: [public, department]}
+        status: {type: string, enum: [ENABLED, DISABLED]}
+        version: {type: integer}
+    SpacePage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Space'}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    Seat:
+      type: object
+      required: [id, space_id, code, socket_types, status, version]
+      properties:
+        id: {type: integer}
+        space_id: {type: integer}
+        code: {type: string}
+        socket_types:
+          type: array
+          items: {type: string, enum: [fixed, rail]}
+        status: {type: string, enum: [ENABLED, DISABLED]}
+        version: {type: integer}
+    SeatPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Seat'}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    OpenRule:
+      type: object
+      required: [weekday, open_time, close_time]
+      properties:
+        weekday: {type: integer, minimum: 1, maximum: 7}
+        open_time: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+        close_time: {type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+        valid_from: {type: [string, 'null'], format: date}
+        valid_to: {type: [string, 'null'], format: date}
+    OpenException:
+      type: object
+      required: [date, is_closed]
+      properties:
+        date: {type: string, format: date}
+        is_closed: {type: boolean}
+        open_time: {type: [string, 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+        close_time: {type: [string, 'null'], pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'}
+    OpenRules:
+      type: object
+      required: [space_id, timezone, rules]
+      properties:
+        space_id: {type: integer}
+        timezone: {type: string, example: Asia/Shanghai}
+        rules:
+          type: array
+          items: {$ref: '#/components/schemas/OpenRule'}
+        exceptions:
+          type: array
+          items: {$ref: '#/components/schemas/OpenException'}
+    CreateSpaceRequest:
+      type: object
+      required: [code, name, category]
+      properties:
+        code: {type: string, example: LIB-3F-01}
+        name: {type: string}
+        department_id: {type: [integer, 'null']}
+        category: {type: string, enum: [public, department]}
+    UpdateSpaceRequest:
+      type: object
+      required: [version]
+      properties:
+        name: {type: string}
+        department_id: {type: [integer, 'null']}
+        category: {type: string, enum: [public, department]}
+        status: {type: string, enum: [ENABLED, DISABLED]}
+        version: {type: integer}
+    CreateSeatRequest:
+      type: object
+      required: [code, socket_types]
+      properties:
+        code: {type: string, example: A-01}
+        socket_types:
+          type: array
+          items: {type: string, enum: [fixed, rail]}
+    UpdateSeatRequest:
+      type: object
+      required: [version]
+      properties:
+        code: {type: string}
+        socket_types:
+          type: array
+          items: {type: string, enum: [fixed, rail]}
+        status: {type: string, enum: [ENABLED, DISABLED]}
+        version: {type: integer}
