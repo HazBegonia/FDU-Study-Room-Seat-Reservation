@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.application.models import ApprovalStep, RoomApplication
+from app.application.models import ApprovalFlow, ApprovalStep, RoomApplication
 from app.application.service import process_expired
 from tests.helpers import application_payload, auth, future_slot
 
@@ -17,12 +17,12 @@ def _create(client, token: str = "student-token", **kwargs):
     return response.json()
 
 
-def test_create_application_starts_two_level_flow(client):
+def test_create_application_starts_single_level_flow(client):
     application = _create(client)
 
     assert application["status"] == "PENDING"
     assert application["current_step"] == 1
-    assert len(application["steps"]) == 2
+    assert len(application["steps"]) == 1
 
 
 def test_non_hour_application_is_rejected(client):
@@ -57,28 +57,42 @@ def test_unavailable_space_is_rejected(client, fake_m1):
     assert response.json()["code"] == "SPACE_UNAVAILABLE"
 
 
-def test_two_level_approval_writes_back_to_m1(client, fake_m1):
+def test_single_approval_writes_back_to_m1(client, fake_m1):
+    application = _create(client)
+
+    approval = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("manager-token"),
+        json={"comment": "通过"},
+    )
+
+    assert approval.status_code == 200
+    assert approval.json()["status"] == "APPROVED"
+    assert len(fake_m1.created) == 1
+    assert fake_m1.created[0]["payload"]["source"] == "M2_ROOM"
+    assert fake_m1.created[0]["payload"]["scope_id"] == 1
+
+
+def test_custom_multi_level_flow(client, db):
+    db.add(ApprovalFlow(space_id=1, steps=["manager", "manager"]))
+    db.commit()
     application = _create(client)
 
     first = client.post(
         f"/api/v1/applications/{application['id']}/approve",
         headers=auth("manager-token"),
-        json={"comment": "第一级通过"},
+        json={},
     )
     second = client.post(
         f"/api/v1/applications/{application['id']}/approve",
         headers=auth("manager-token"),
-        json={"comment": "第二级通过"},
+        json={},
     )
 
-    assert first.status_code == 200
+    assert len(application["steps"]) == 2
     assert first.json()["status"] == "PENDING"
     assert first.json()["current_step"] == 2
-    assert second.status_code == 200
     assert second.json()["status"] == "APPROVED"
-    assert len(fake_m1.created) == 1
-    assert fake_m1.created[0]["payload"]["source"] == "M2_ROOM"
-    assert fake_m1.created[0]["payload"]["scope_id"] == 1
 
 
 def test_self_approval_is_rejected(client):
@@ -134,11 +148,6 @@ def test_cancel_pending_application(client):
 
 def test_final_approval_rechecks_availability(client, fake_m1):
     application = _create(client)
-    client.post(
-        f"/api/v1/applications/{application['id']}/approve",
-        headers=auth("manager-token"),
-        json={},
-    )
     fake_m1.available = False
 
     response = client.post(
@@ -154,17 +163,12 @@ def test_final_approval_rechecks_availability(client, fake_m1):
     assert response.status_code == 409
     assert response.json()["code"] == "SPACE_UNAVAILABLE"
     assert current["status"] == "PENDING"
-    assert current["current_step"] == 2
+    assert current["current_step"] == 1
     assert fake_m1.created == []
 
 
 def test_m1_failure_keeps_application_pending(client, fake_m1):
     application = _create(client)
-    client.post(
-        f"/api/v1/applications/{application['id']}/approve",
-        headers=auth("manager-token"),
-        json={},
-    )
     fake_m1.fail = True
 
     response = client.post(
@@ -179,7 +183,7 @@ def test_m1_failure_keeps_application_pending(client, fake_m1):
 
     assert response.status_code == 503
     assert current["status"] == "PENDING"
-    assert current["current_step"] == 2
+    assert current["current_step"] == 1
 
 
 def test_expired_application_is_marked(client, db):

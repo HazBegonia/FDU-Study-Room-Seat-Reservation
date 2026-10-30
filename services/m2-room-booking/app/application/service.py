@@ -12,7 +12,7 @@ from app.shared.deps import UserContext
 from app.shared.errors import ApiError
 from app.shared.time import is_whole_hour, now_utc, to_utc_naive
 
-DEFAULT_FLOW = ["manager", "manager"]
+DEFAULT_FLOW = ["manager"]
 
 
 def _iso(value: datetime) -> str:
