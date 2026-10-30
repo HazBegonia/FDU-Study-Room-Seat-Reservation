@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
+from app.audit.router import router as audit_router
 from app.catalog.router import router as catalog_router
 from app.identity.router import router as identity_router
 from app.notification.router import router as notification_router
@@ -35,6 +36,7 @@ app.add_exception_handler(RequestValidationError, validation_error_handler)  # t
 app.include_router(identity_router)
 app.include_router(catalog_router)
 app.include_router(notification_router)
+app.include_router(audit_router)
 
 
 @app.get("/health", tags=["system"])

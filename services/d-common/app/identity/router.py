@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from sqlalchemy.orm import Session
 
+from app.audit.service import record_event
 from app.identity.models import User
 from app.identity.schemas import (
     AssignRoleRequest,
@@ -113,10 +114,23 @@ def list_users_endpoint(
 @router.post("/api/v1/users", response_model=UserOut, status_code=201, tags=["users"])
 def create_user_endpoint(
     payload: CreateUserRequest,
+    request: Request,
     db: Session = Depends(get_db),
     _user: User = Depends(require_permission("d.user.manage")),
 ) -> UserOut:
     created = create_user(db, payload)
+    record_event(
+        db,
+        source="d",
+        actor_type="USER",
+        actor_id=str(_user.id),
+        action="d.user.create",
+        object_type="user",
+        object_id=str(created.id),
+        change_summary={"username": created.username},
+        request_id=request.state.request_id,
+    )
+    db.commit()
     loaded = get_user(db, created.id)
     if loaded is None:
         raise ApiError(500, "INTERNAL_ERROR", "创建用户后读取失败")
@@ -127,10 +141,23 @@ def create_user_endpoint(
 def update_user_endpoint(
     user_id: int,
     payload: UpdateUserRequest,
+    request: Request,
     db: Session = Depends(get_db),
     _user: User = Depends(require_permission("d.user.manage")),
 ) -> UserOut:
     update_user(db, user_id, payload)
+    record_event(
+        db,
+        source="d",
+        actor_type="USER",
+        actor_id=str(_user.id),
+        action="d.user.update",
+        object_type="user",
+        object_id=str(user_id),
+        change_summary=payload.model_dump(exclude_none=True),
+        request_id=request.state.request_id,
+    )
+    db.commit()
     loaded = get_user(db, user_id)
     if loaded is None:
         raise ApiError(404, "USER_NOT_FOUND", "用户不存在")
@@ -148,10 +175,23 @@ def list_roles_endpoint(
 @router.post("/api/v1/roles", response_model=RoleOut, status_code=201, tags=["roles"])
 def create_role_endpoint(
     payload: CreateRoleRequest,
+    request: Request,
     db: Session = Depends(get_db),
     _user: User = Depends(require_permission("d.role.manage")),
 ) -> RoleOut:
     created = create_role(db, payload)
+    record_event(
+        db,
+        source="d",
+        actor_type="USER",
+        actor_id=str(_user.id),
+        action="d.role.create",
+        object_type="role",
+        object_id=str(created.id),
+        change_summary={"code": created.code, "permissions": payload.permission_codes},
+        request_id=request.state.request_id,
+    )
+    db.commit()
     loaded = get_role(db, created.id)
     if loaded is None:
         raise ApiError(500, "INTERNAL_ERROR", "创建角色后读取失败")
@@ -162,10 +202,23 @@ def create_role_endpoint(
 def set_role_permissions_endpoint(
     role_id: int,
     payload: RolePermissionsRequest,
+    request: Request,
     db: Session = Depends(get_db),
     _user: User = Depends(require_permission("d.role.manage")),
 ) -> RoleOut:
     set_role_permissions(db, role_id, payload.permission_codes)
+    record_event(
+        db,
+        source="d",
+        actor_type="USER",
+        actor_id=str(_user.id),
+        action="d.role.permissions.set",
+        object_type="role",
+        object_id=str(role_id),
+        change_summary={"permissions": payload.permission_codes},
+        request_id=request.state.request_id,
+    )
+    db.commit()
     loaded = get_role(db, role_id)
     if loaded is None:
         raise ApiError(404, "ROLE_NOT_FOUND", "角色不存在")
@@ -176,10 +229,23 @@ def set_role_permissions_endpoint(
 def assign_role_endpoint(
     user_id: int,
     payload: AssignRoleRequest,
+    request: Request,
     db: Session = Depends(get_db),
     _user: User = Depends(require_permission("d.role.manage")),
 ) -> UserOut:
     assign_role(db, user_id, payload)
+    record_event(
+        db,
+        source="d",
+        actor_type="USER",
+        actor_id=str(_user.id),
+        action="d.user.role.assign",
+        object_type="user",
+        object_id=str(user_id),
+        change_summary=payload.model_dump(),
+        request_id=request.state.request_id,
+    )
+    db.commit()
     loaded = get_user(db, user_id)
     if loaded is None:
         raise ApiError(404, "USER_NOT_FOUND", "用户不存在")
