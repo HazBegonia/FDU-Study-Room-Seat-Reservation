@@ -36,6 +36,8 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(String(24), default="PENDING_CHECKIN", nullable=False)
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reminded_before_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reminded_after_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, onupdate=utcnow, nullable=False

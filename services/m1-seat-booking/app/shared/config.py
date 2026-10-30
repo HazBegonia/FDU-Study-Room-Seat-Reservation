@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     service_tokens: str = "dev-m2-token,dev-m3-token"
     max_booking_hours: int = 4
     checkin_window_minutes: int = 15
+    reminder_before_minutes: int = 15
+    reminder_after_minutes: int = 10
+    enable_scheduler: bool = False
     version: str = "0.1.0"
 
     @property

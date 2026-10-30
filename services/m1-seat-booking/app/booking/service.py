@@ -1,6 +1,6 @@
 import secrets
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import Select, and_, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +13,9 @@ from app.shared.config import get_settings
 from app.shared.deps import UserContext
 from app.shared.errors import ApiError
 from app.shared.time import is_open, is_whole_hour, now_utc, to_business, to_utc_naive
+
+if TYPE_CHECKING:
+    from app.notification_client import NotificationClient
 
 
 def validate_interval(start_at: datetime, end_at: datetime) -> tuple[datetime, datetime]:
@@ -287,7 +290,11 @@ def space_stats(
     ]
 
 
-def process_no_shows(db: Session, at: datetime | None = None) -> int:
+def process_no_shows(
+    db: Session,
+    client: "NotificationClient | None" = None,
+    at: datetime | None = None,
+) -> int:
     now = at or now_utc()
     cutoff = now - timedelta(minutes=get_settings().checkin_window_minutes)
     bookings = db.scalars(
@@ -297,6 +304,15 @@ def process_no_shows(db: Session, at: datetime | None = None) -> int:
         )
     ).all()
     for booking in bookings:
+        if client is not None:
+            _notify(
+                client,
+                booking,
+                suffix="no-show",
+                notification_type="BOOKING_NO_SHOW",
+                title="预约已自动取消",
+                body="超过签到时间未签到，预约已取消并记录违约",
+            )
         booking.status = "NO_SHOW"
         _release_restriction(db, "M1_BOOKING", str(booking.id))
         db.add(
@@ -308,6 +324,32 @@ def process_no_shows(db: Session, at: datetime | None = None) -> int:
         )
     db.commit()
     return len(bookings)
+
+
+def _notify(
+    client: "NotificationClient",
+    booking: Booking,
+    suffix: str,
+    notification_type: str,
+    title: str,
+    body: str,
+) -> bool:
+    try:
+        client.send(
+            {
+                "event_id": f"booking-{booking.id}-{suffix}",
+                "source": "m1",
+                "recipient_id": booking.user_id,
+                "type": notification_type,
+                "object_type": "booking",
+                "object_id": str(booking.id),
+                "content": {"title": title, "body": body},
+                "expires_at": booking.end_at.isoformat(),
+            }
+        )
+    except ApiError:
+        return False
+    return True
 
 
 def create_restriction(db: Session, payload: RestrictionRequest) -> SeatRestriction:
