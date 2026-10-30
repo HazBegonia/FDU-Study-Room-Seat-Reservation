@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.audit_client import get_audit_client
 from app.booking.models import Booking
 from app.booking.service import _notify, process_no_shows
 from app.notification_client import NotificationClient, get_notification_client
@@ -71,8 +72,9 @@ def send_due_reminders(
 def run_once() -> dict[str, object]:
     with SessionLocal() as db:
         client = get_notification_client()
+        audit = get_audit_client()
         reminders = send_due_reminders(db, client)
-        no_shows = process_no_shows(db, client)
+        no_shows = process_no_shows(db, client, audit=audit)
     return {"reminders": reminders, "no_shows": no_shows}
 
 

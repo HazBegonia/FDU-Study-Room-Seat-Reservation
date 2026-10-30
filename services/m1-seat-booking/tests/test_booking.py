@@ -133,6 +133,22 @@ def test_cancel_releases_the_seat(client):
     assert after.json()["total"] == 2
 
 
+def test_create_booking_emits_audit(client, fake_audit):
+    start, end = future_slot()
+
+    client.post(
+        "/api/v1/bookings",
+        json={
+            "seat_id": 101,
+            "start_at": start.isoformat(),
+            "end_at": end.isoformat(),
+        },
+        headers=auth("student-token"),
+    )
+
+    assert any(event["action"] == "m1.booking.create" for event in fake_audit.events)
+
+
 def test_other_student_cannot_read_booking(client):
     start, end = future_slot()
     booking = client.post(

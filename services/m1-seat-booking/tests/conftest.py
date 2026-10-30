@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.audit_client import get_audit_client
 from app.d_client import get_d_client
 from app.main import app
 from app.shared.db import Base, get_db
@@ -140,9 +141,23 @@ class FakeDClient:
         return RULES[space_id]
 
 
+class FakeAuditClient:
+    def __init__(self) -> None:
+        self.events: list[dict[str, Any]] = []
+
+    def send(self, payload: dict[str, Any]) -> dict[str, Any]:
+        self.events.append(payload)
+        return {"id": len(self.events)}
+
+
 @pytest.fixture()
 def fake_d() -> FakeDClient:
     return FakeDClient()
+
+
+@pytest.fixture()
+def fake_audit() -> FakeAuditClient:
+    return FakeAuditClient()
 
 
 @pytest.fixture()
@@ -164,12 +179,13 @@ def db():
 
 
 @pytest.fixture()
-def client(db, fake_d):
+def client(db, fake_d, fake_audit):
     def override_get_db():
         yield db
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_d_client] = lambda: fake_d
+    app.dependency_overrides[get_audit_client] = lambda: fake_audit
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

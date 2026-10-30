@@ -1,9 +1,11 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from sqlalchemy.orm import Session
 
+from app.audit_client import AuditClient, get_audit_client
+from app.booking.audit import emit_for_user
 from app.booking.schemas import (
     AvailabilityOut,
     BookingOut,
@@ -94,11 +96,23 @@ def list_seats_endpoint(
 )
 def create_booking_endpoint(
     payload: CreateBookingRequest,
+    request: Request,
     user: UserContext = Depends(require_permission("m1.booking.create")),
     client: DClient = Depends(get_d_client),
+    audit: AuditClient = Depends(get_audit_client),
     db: Session = Depends(get_db),
 ) -> BookingOut:
-    return BookingOut.model_validate(create_booking(db, user, client, payload))
+    booking = create_booking(db, user, client, payload)
+    emit_for_user(
+        audit,
+        user,
+        action="m1.booking.create",
+        object_type="booking",
+        object_id=str(booking.id),
+        request_id=request.state.request_id,
+        change_summary={"seat_id": booking.seat_id, "space_id": booking.space_id},
+    )
+    return BookingOut.model_validate(booking)
 
 
 @router.get("/api/v1/bookings/me", response_model=BookingPage, tags=["bookings"])
@@ -135,10 +149,21 @@ def get_booking_endpoint(
 def check_in_endpoint(
     booking_id: int,
     payload: CheckinRequest,
+    request: Request,
     user: UserContext = Depends(get_current_user),
+    audit: AuditClient = Depends(get_audit_client),
     db: Session = Depends(get_db),
 ) -> BookingOut:
-    return BookingOut.model_validate(check_in(db, user, booking_id, payload.code))
+    booking = check_in(db, user, booking_id, payload.code)
+    emit_for_user(
+        audit,
+        user,
+        action="m1.booking.checkin",
+        object_type="booking",
+        object_id=str(booking.id),
+        request_id=request.state.request_id,
+    )
+    return BookingOut.model_validate(booking)
 
 
 @router.post(
@@ -148,10 +173,21 @@ def check_in_endpoint(
 )
 def cancel_booking_endpoint(
     booking_id: int,
+    request: Request,
     user: UserContext = Depends(get_current_user),
+    audit: AuditClient = Depends(get_audit_client),
     db: Session = Depends(get_db),
 ) -> BookingOut:
-    return BookingOut.model_validate(cancel_booking(db, user, booking_id))
+    booking = cancel_booking(db, user, booking_id)
+    emit_for_user(
+        audit,
+        user,
+        action="m1.booking.cancel",
+        object_type="booking",
+        object_id=str(booking.id),
+        request_id=request.state.request_id,
+    )
+    return BookingOut.model_validate(booking)
 
 
 @router.get(

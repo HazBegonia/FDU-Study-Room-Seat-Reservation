@@ -6,6 +6,7 @@ from sqlalchemy import Select, and_, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.booking.audit import emit
 from app.booking.models import Booking, CheckinCode, SeatMutex, SeatRestriction, Violation, utcnow
 from app.booking.schemas import CreateBookingRequest, RestrictionRequest
 from app.d_client import DClient
@@ -15,6 +16,7 @@ from app.shared.errors import ApiError
 from app.shared.time import is_open, is_whole_hour, now_utc, to_business, to_utc_naive
 
 if TYPE_CHECKING:
+    from app.audit_client import AuditClient
     from app.notification_client import NotificationClient
 
 
@@ -294,6 +296,7 @@ def process_no_shows(
     db: Session,
     client: "NotificationClient | None" = None,
     at: datetime | None = None,
+    audit: "AuditClient | None" = None,
 ) -> int:
     now = at or now_utc()
     cutoff = now - timedelta(minutes=get_settings().checkin_window_minutes)
@@ -322,6 +325,16 @@ def process_no_shows(
                 reason="NO_SHOW",
             )
         )
+        if audit is not None:
+            emit(
+                audit,
+                actor_type="SYSTEM",
+                actor_id="m1-job",
+                action="m1.booking.no_show",
+                object_type="booking",
+                object_id=str(booking.id),
+                change_summary={"reason": "NO_SHOW"},
+            )
     db.commit()
     return len(bookings)
 
