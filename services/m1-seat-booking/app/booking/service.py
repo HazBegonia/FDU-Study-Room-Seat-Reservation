@@ -455,12 +455,23 @@ def space_availability(
     restrictions = list(
         db.scalars(_restrictions_query([], space_id, start, end)).all()
     )
+    bookings = list(
+        db.scalars(
+            select(Booking).where(
+                Booking.space_id == space_id,
+                Booking.status.in_(["PENDING_CHECKIN", "CHECKED_IN"]),
+                Booking.start_at < end,
+                Booking.end_at > start,
+            )
+        ).all()
+    )
     return {
         "space_id": space_id,
         "start_at": start,
         "end_at": end,
-        "available": not restrictions,
+        "available": not restrictions and not bookings,
         "active_restrictions": restrictions,
+        "active_bookings": bookings,
     }
 
 

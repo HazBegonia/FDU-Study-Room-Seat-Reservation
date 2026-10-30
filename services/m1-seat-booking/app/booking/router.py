@@ -261,6 +261,9 @@ def availability_endpoint(
             RestrictionOut.model_validate(item)
             for item in data["active_restrictions"]
         ],
+        active_bookings=[
+            BookingOut.model_validate(item) for item in data["active_bookings"]
+        ],
     )
 
 

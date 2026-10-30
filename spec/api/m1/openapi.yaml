@@ -530,3 +530,6 @@ components:
         active_restrictions:
           type: array
           items: {$ref: '#/components/schemas/Restriction'}
+        active_bookings:
+          type: array
+          items: {$ref: '#/components/schemas/Booking'}

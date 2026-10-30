@@ -133,6 +133,27 @@ def test_cancel_releases_the_seat(client):
     assert after.json()["total"] == 2
 
 
+def test_availability_reports_existing_bookings(client):
+    start, end = future_slot()
+    params = {"start_at": start.isoformat(), "end_at": end.isoformat()}
+    created = client.post(
+        "/api/v1/bookings",
+        json={"seat_id": 101, **params},
+        headers=auth("student-token"),
+    )
+    assert created.status_code == 201
+
+    availability = client.get(
+        "/internal/v1/spaces/1/availability",
+        params=params,
+        headers={"X-Service-Token": "dev-m2-token"},
+    )
+
+    assert availability.status_code == 200
+    assert availability.json()["available"] is False
+    assert len(availability.json()["active_bookings"]) == 1
+
+
 def test_create_booking_emits_audit(client, fake_audit):
     start, end = future_slot()
 

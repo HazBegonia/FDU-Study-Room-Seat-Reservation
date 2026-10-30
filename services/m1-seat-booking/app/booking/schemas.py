@@ -124,3 +124,4 @@ class AvailabilityOut(BaseModel):
     end_at: UTCDateTime
     available: bool
     active_restrictions: list[RestrictionOut]
+    active_bookings: list[BookingOut] = []
