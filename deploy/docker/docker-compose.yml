@@ -1,0 +1,39 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: campus-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-prootpass"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  d-common:
+    build:
+      context: ../..
+      dockerfile: services/d-common/Dockerfile
+    container_name: campus-d-common
+    environment:
+      D_DATABASE_URL: mysql+pymysql://d_user:d_pass@mysql:3306/campus_d?charset=utf8mb4
+      D_SERVICE_TOKENS: dev-d-token,dev-m1-token,dev-m2-token,dev-m3-token
+      D_SESSION_TTL_MINUTES: "480"
+      D_SEED_ADMIN_PASSWORD: ChangeMe123!
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+volumes:
+  mysql_data:

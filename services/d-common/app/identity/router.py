@@ -1,0 +1,186 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, Query, Response
+from sqlalchemy.orm import Session
+
+from app.identity.models import User
+from app.identity.schemas import (
+    AssignRoleRequest,
+    CreateRoleRequest,
+    CreateUserRequest,
+    IntrospectRequest,
+    IntrospectResponse,
+    LoginRequest,
+    RoleOut,
+    RolePermissionsRequest,
+    SessionOut,
+    UpdateUserRequest,
+    UserOut,
+    UserPage,
+)
+from app.identity.service import (
+    assign_role,
+    authenticate,
+    create_role,
+    create_session,
+    create_user,
+    get_role,
+    get_session_by_token,
+    get_user,
+    get_user_by_token,
+    introspect,
+    list_roles,
+    list_users,
+    revoke_session,
+    set_role_permissions,
+    update_user,
+)
+from app.shared.db import get_db
+from app.shared.deps import (
+    extract_bearer,
+    get_current_user,
+    require_permission,
+    require_service_token,
+)
+from app.shared.errors import ApiError
+
+router = APIRouter()
+
+
+@router.post("/api/v1/auth/login", response_model=SessionOut, tags=["auth"])
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> SessionOut:
+    user = authenticate(db, payload.username, payload.password)
+    if user is None:
+        raise ApiError(401, "AUTH_FAILED", "用户名或密码错误")
+    token, session = create_session(db, user)
+    current = get_user_by_token(db, token)
+    if current is None:
+        raise ApiError(401, "AUTH_FAILED", "无法建立会话")
+    return SessionOut(
+        token=token,
+        expires_at=session.expires_at,
+        user=UserOut.from_user(current),
+    )
+
+
+@router.post("/api/v1/auth/logout", status_code=204, tags=["auth"])
+def logout(
+    authorization: Annotated[str | None, Header()] = None,
+    db: Session = Depends(get_db),
+) -> Response:
+    token = extract_bearer(authorization)
+    if token is None or get_session_by_token(db, token) is None:
+        raise ApiError(401, "AUTH_REQUIRED", "会话无效或已过期")
+    revoke_session(db, token)
+    return Response(status_code=204)
+
+
+@router.get("/api/v1/auth/me", response_model=UserOut, tags=["auth"])
+def me(user: User = Depends(get_current_user)) -> UserOut:
+    return UserOut.from_user(user)
+
+
+@router.post(
+    "/internal/v1/auth/introspect",
+    response_model=IntrospectResponse,
+    tags=["internal"],
+)
+def introspect_token(
+    payload: IntrospectRequest,
+    db: Session = Depends(get_db),
+    _service: str = Depends(require_service_token),
+) -> IntrospectResponse:
+    return introspect(db, payload.token)
+
+
+@router.get("/api/v1/users", response_model=UserPage, tags=["users"])
+def list_users_endpoint(
+    department_id: int | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.user.manage")),
+) -> UserPage:
+    items, total = list_users(db, department_id, page, page_size)
+    return UserPage(
+        items=[UserOut.from_user(item) for item in items],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.post("/api/v1/users", response_model=UserOut, status_code=201, tags=["users"])
+def create_user_endpoint(
+    payload: CreateUserRequest,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.user.manage")),
+) -> UserOut:
+    created = create_user(db, payload)
+    loaded = get_user(db, created.id)
+    if loaded is None:
+        raise ApiError(500, "INTERNAL_ERROR", "创建用户后读取失败")
+    return UserOut.from_user(loaded)
+
+
+@router.patch("/api/v1/users/{user_id}", response_model=UserOut, tags=["users"])
+def update_user_endpoint(
+    user_id: int,
+    payload: UpdateUserRequest,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.user.manage")),
+) -> UserOut:
+    update_user(db, user_id, payload)
+    loaded = get_user(db, user_id)
+    if loaded is None:
+        raise ApiError(404, "USER_NOT_FOUND", "用户不存在")
+    return UserOut.from_user(loaded)
+
+
+@router.get("/api/v1/roles", response_model=list[RoleOut], tags=["roles"])
+def list_roles_endpoint(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.role.manage")),
+) -> list[RoleOut]:
+    return [RoleOut.from_role(role) for role in list_roles(db)]
+
+
+@router.post("/api/v1/roles", response_model=RoleOut, status_code=201, tags=["roles"])
+def create_role_endpoint(
+    payload: CreateRoleRequest,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.role.manage")),
+) -> RoleOut:
+    created = create_role(db, payload)
+    loaded = get_role(db, created.id)
+    if loaded is None:
+        raise ApiError(500, "INTERNAL_ERROR", "创建角色后读取失败")
+    return RoleOut.from_role(loaded)
+
+
+@router.put("/api/v1/roles/{role_id}/permissions", response_model=RoleOut, tags=["roles"])
+def set_role_permissions_endpoint(
+    role_id: int,
+    payload: RolePermissionsRequest,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.role.manage")),
+) -> RoleOut:
+    set_role_permissions(db, role_id, payload.permission_codes)
+    loaded = get_role(db, role_id)
+    if loaded is None:
+        raise ApiError(404, "ROLE_NOT_FOUND", "角色不存在")
+    return RoleOut.from_role(loaded)
+
+
+@router.post("/api/v1/users/{user_id}/roles", response_model=UserOut, tags=["roles"])
+def assign_role_endpoint(
+    user_id: int,
+    payload: AssignRoleRequest,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.role.manage")),
+) -> UserOut:
+    assign_role(db, user_id, payload)
+    loaded = get_user(db, user_id)
+    if loaded is None:
+        raise ApiError(404, "USER_NOT_FOUND", "用户不存在")
+    return UserOut.from_user(loaded)

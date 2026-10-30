@@ -1,0 +1,71 @@
+from tests.conftest import login
+
+
+def test_login_me_and_logout(client):
+    token = login(client, "admin")
+
+    me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["username"] == "admin"
+    assert me.json()["roles"][0]["code"] == "super_admin"
+
+    logout = client.post("/api/v1/auth/logout", headers={"Authorization": f"Bearer {token}"})
+    assert logout.status_code == 204
+
+    after = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert after.status_code == 401
+
+
+def test_login_with_wrong_password_is_rejected(client):
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"username": "admin", "password": "wrong-password"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "AUTH_FAILED"
+
+
+def test_me_requires_token(client):
+    response = client.get("/api/v1/auth/me")
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "AUTH_REQUIRED"
+
+
+def test_introspect_returns_permissions_for_service(client):
+    token = login(client, "manager1")
+
+    response = client.post(
+        "/internal/v1/auth/introspect",
+        headers={"X-Service-Token": "dev-d-token"},
+        json={"token": token},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid"] is True
+    assert body["roles"] == ["manager"]
+    assert "d.catalog.manage" in body["permissions"]
+    assert "m2.application.approve" in body["permissions"]
+
+
+def test_introspect_rejects_missing_service_token(client):
+    response = client.post(
+        "/internal/v1/auth/introspect",
+        json={"token": "anything"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "SERVICE_UNAUTHORIZED"
+
+
+def test_introspect_marks_invalid_token(client):
+    response = client.post(
+        "/internal/v1/auth/introspect",
+        headers={"X-Service-Token": "dev-d-token"},
+        json={"token": "not-a-real-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["valid"] is False

@@ -1,0 +1,259 @@
+from datetime import timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.identity.models import (
+    Department,
+    Permission,
+    Role,
+    RolePermission,
+    User,
+    UserRole,
+    UserSession,
+    utcnow,
+)
+from app.identity.schemas import (
+    AssignRoleRequest,
+    CreateRoleRequest,
+    CreateUserRequest,
+    IntrospectResponse,
+    ScopeOut,
+    UpdateUserRequest,
+)
+from app.shared.config import get_settings
+from app.shared.errors import ApiError
+from app.shared.security import hash_password, hash_token, new_token, verify_password
+
+
+def _user_query():
+    return select(User).options(
+        selectinload(User.role_links).selectinload(UserRole.role)
+    )
+
+
+def authenticate(db: Session, username: str, password: str) -> User | None:
+    user = db.scalar(_user_query().where(User.username == username))
+    if user is None or user.status != "ENABLED":
+        return None
+    if not verify_password(user.password_hash, password):
+        return None
+    return user
+
+
+def create_session(db: Session, user: User) -> tuple[str, UserSession]:
+    token = new_token()
+    session = UserSession(
+        user_id=user.id,
+        token_hash=hash_token(token),
+        expires_at=utcnow() + timedelta(minutes=get_settings().session_ttl_minutes),
+    )
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    return token, session
+
+
+def revoke_session(db: Session, token: str) -> None:
+    session = db.scalar(select(UserSession).where(UserSession.token_hash == hash_token(token)))
+    if session is not None and session.revoked_at is None:
+        session.revoked_at = utcnow()
+        db.commit()
+
+
+def get_session_by_token(db: Session, token: str) -> UserSession | None:
+    session = db.scalar(select(UserSession).where(UserSession.token_hash == hash_token(token)))
+    if session is None or session.revoked_at is not None:
+        return None
+    if session.expires_at <= utcnow():
+        return None
+    return session
+
+
+def get_user_by_token(db: Session, token: str) -> User | None:
+    session = get_session_by_token(db, token)
+    if session is None:
+        return None
+    return db.scalar(_user_query().where(User.id == session.user_id))
+
+
+def permissions_for_user(db: Session, user_id: int) -> set[str]:
+    stmt = (
+        select(Permission.code)
+        .join(RolePermission, RolePermission.permission_id == Permission.id)
+        .join(Role, Role.id == RolePermission.role_id)
+        .join(UserRole, UserRole.role_id == Role.id)
+        .where(UserRole.user_id == user_id)
+    )
+    return set(db.scalars(stmt).all())
+
+
+def roles_for_user(db: Session, user_id: int) -> list[str]:
+    stmt = (
+        select(Role.code)
+        .join(UserRole, UserRole.role_id == Role.id)
+        .where(UserRole.user_id == user_id)
+    )
+    return list(db.scalars(stmt).all())
+
+
+def scopes_for_user(db: Session, user_id: int) -> list[ScopeOut]:
+    stmt = select(UserRole.scope_type, UserRole.scope_id).where(UserRole.user_id == user_id)
+    return [
+        ScopeOut(scope_type=scope_type, scope_id=scope_id)
+        for scope_type, scope_id in db.execute(stmt).all()
+    ]
+
+
+def introspect(db: Session, token: str) -> IntrospectResponse:
+    session = get_session_by_token(db, token)
+    if session is None:
+        return IntrospectResponse(valid=False)
+    user = db.scalar(_user_query().where(User.id == session.user_id))
+    if user is None:
+        return IntrospectResponse(valid=False)
+    return IntrospectResponse(
+        valid=True,
+        user_id=user.id,
+        department_id=user.department_id,
+        roles=roles_for_user(db, user.id),
+        permissions=sorted(permissions_for_user(db, user.id)),
+        scopes=scopes_for_user(db, user.id),
+        expires_at=session.expires_at,
+    )
+
+
+def get_user(db: Session, user_id: int) -> User | None:
+    return db.scalar(_user_query().where(User.id == user_id))
+
+
+def get_role(db: Session, role_id: int) -> Role | None:
+    stmt = (
+        select(Role)
+        .options(selectinload(Role.permission_links).selectinload(RolePermission.permission))
+        .where(Role.id == role_id)
+    )
+    return db.scalar(stmt)
+
+
+def list_users(
+    db: Session,
+    department_id: int | None,
+    page: int,
+    page_size: int,
+) -> tuple[list[User], int]:
+    stmt = _user_query()
+    if department_id is not None:
+        stmt = stmt.where(User.department_id == department_id)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    items = db.scalars(
+        stmt.order_by(User.id).offset((page - 1) * page_size).limit(page_size)
+    ).all()
+    return list(items), total
+
+
+def create_user(db: Session, payload: CreateUserRequest) -> User:
+    if db.scalar(select(User.id).where(User.username == payload.username)) is not None:
+        raise ApiError(409, "USERNAME_EXISTS", "用户名已存在")
+    if payload.department_id is not None and db.get(Department, payload.department_id) is None:
+        raise ApiError(422, "DEPARTMENT_NOT_FOUND", "院系不存在")
+    user = User(
+        username=payload.username,
+        password_hash=hash_password(payload.password),
+        display_name=payload.display_name,
+        department_id=payload.department_id,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def update_user(db: Session, user_id: int, payload: UpdateUserRequest) -> User:
+    user = db.get(User, user_id)
+    if user is None:
+        raise ApiError(404, "USER_NOT_FOUND", "用户不存在")
+    if payload.display_name is not None:
+        user.display_name = payload.display_name
+    if payload.department_id is not None:
+        if db.get(Department, payload.department_id) is None:
+            raise ApiError(422, "DEPARTMENT_NOT_FOUND", "院系不存在")
+        user.department_id = payload.department_id
+    if payload.status is not None:
+        if payload.status not in {"ENABLED", "DISABLED"}:
+            raise ApiError(422, "INVALID_STATUS", "状态只能是 ENABLED 或 DISABLED")
+        user.status = payload.status
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def list_roles(db: Session) -> list[Role]:
+    stmt = select(Role).options(
+        selectinload(Role.permission_links).selectinload(RolePermission.permission)
+    )
+    return list(db.scalars(stmt.order_by(Role.id)).all())
+
+
+def create_role(db: Session, payload: CreateRoleRequest) -> Role:
+    if db.scalar(select(Role.id).where(Role.code == payload.code)) is not None:
+        raise ApiError(409, "ROLE_EXISTS", "角色已存在")
+    permission_codes = set(payload.permission_codes)
+    permissions = {
+        permission.code: permission
+        for permission in db.scalars(
+            select(Permission).where(Permission.code.in_(permission_codes))
+        ).all()
+    }
+    unknown = permission_codes - set(permissions)
+    if unknown:
+        raise ApiError(422, "UNKNOWN_PERMISSION", "存在未登记的权限点", {"codes": sorted(unknown)})
+    role = Role(code=payload.code, name=payload.name)
+    db.add(role)
+    db.flush()
+    for permission in permissions.values():
+        db.add(RolePermission(role_id=role.id, permission_id=permission.id))
+    db.commit()
+    db.refresh(role)
+    return role
+
+
+def set_role_permissions(db: Session, role_id: int, codes: list[str]) -> Role:
+    role = db.get(Role, role_id)
+    if role is None:
+        raise ApiError(404, "ROLE_NOT_FOUND", "角色不存在")
+    permission_rows = db.scalars(
+        select(Permission).where(Permission.code.in_(set(codes)))
+    ).all()
+    permissions = {permission.code: permission for permission in permission_rows}
+    unknown = set(codes) - set(permissions)
+    if unknown:
+        raise ApiError(422, "UNKNOWN_PERMISSION", "存在未登记的权限点", {"codes": sorted(unknown)})
+    for link in list(role.permission_links):
+        db.delete(link)
+    db.flush()
+    for permission in permissions.values():
+        db.add(RolePermission(role_id=role.id, permission_id=permission.id))
+    db.commit()
+    db.refresh(role)
+    return role
+
+
+def assign_role(db: Session, user_id: int, payload: AssignRoleRequest) -> User:
+    user = db.get(User, user_id)
+    if user is None:
+        raise ApiError(404, "USER_NOT_FOUND", "用户不存在")
+    if db.get(Role, payload.role_id) is None:
+        raise ApiError(404, "ROLE_NOT_FOUND", "角色不存在")
+    if payload.scope_type not in {"global", "department", "space"}:
+        raise ApiError(422, "INVALID_SCOPE", "范围类型不合法")
+    db.add(
+        UserRole(
+            user_id=user_id,
+            role_id=payload.role_id,
+            scope_type=payload.scope_type,
+            scope_id=payload.scope_id,
+        )
+    )
+    db.commit()
+    return user
