@@ -1,0 +1,204 @@
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import select
+
+from app.application.models import ApprovalStep, RoomApplication
+from app.application.service import process_expired
+from tests.helpers import application_payload, auth, future_slot
+
+
+def _create(client, token: str = "student-token", **kwargs):
+    response = client.post(
+        "/api/v1/applications",
+        headers=auth(token),
+        json=application_payload(**kwargs),
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_create_application_starts_two_level_flow(client):
+    application = _create(client)
+
+    assert application["status"] == "PENDING"
+    assert application["current_step"] == 1
+    assert len(application["steps"]) == 2
+
+
+def test_non_hour_application_is_rejected(client):
+    start, end = future_slot()
+    start = start + timedelta(minutes=30)
+
+    response = client.post(
+        "/api/v1/applications",
+        headers=auth("student-token"),
+        json={
+            "space_id": 1,
+            "start_at": start.isoformat(),
+            "end_at": end.isoformat(),
+            "purpose": "小组讨论",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "TIME_RANGE_INVALID"
+
+
+def test_unavailable_space_is_rejected(client, fake_m1):
+    fake_m1.available = False
+
+    response = client.post(
+        "/api/v1/applications",
+        headers=auth("student-token"),
+        json=application_payload(),
+    )
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "SPACE_UNAVAILABLE"
+
+
+def test_two_level_approval_writes_back_to_m1(client, fake_m1):
+    application = _create(client)
+
+    first = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("manager-token"),
+        json={"comment": "第一级通过"},
+    )
+    second = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("manager-token"),
+        json={"comment": "第二级通过"},
+    )
+
+    assert first.status_code == 200
+    assert first.json()["status"] == "PENDING"
+    assert first.json()["current_step"] == 2
+    assert second.status_code == 200
+    assert second.json()["status"] == "APPROVED"
+    assert len(fake_m1.created) == 1
+    assert fake_m1.created[0]["payload"]["source"] == "M2_ROOM"
+    assert fake_m1.created[0]["payload"]["scope_id"] == 1
+
+
+def test_self_approval_is_rejected(client):
+    application = _create(client, token="manager-token")
+
+    response = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("manager-token"),
+        json={},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "SELF_APPROVAL_FORBIDDEN"
+
+
+def test_student_cannot_approve(client):
+    application = _create(client)
+
+    response = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("student-token"),
+        json={},
+    )
+
+    assert response.status_code == 403
+
+
+def test_reject_does_not_write_back(client, fake_m1):
+    application = _create(client)
+
+    response = client.post(
+        f"/api/v1/applications/{application['id']}/reject",
+        headers=auth("manager-token"),
+        json={"comment": "时段冲突"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "REJECTED"
+    assert fake_m1.created == []
+
+
+def test_cancel_pending_application(client):
+    application = _create(client)
+
+    response = client.post(
+        f"/api/v1/applications/{application['id']}/cancel",
+        headers=auth("student-token"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "CANCELLED"
+
+
+def test_m1_failure_keeps_application_pending(client, fake_m1):
+    application = _create(client)
+    client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("manager-token"),
+        json={},
+    )
+    fake_m1.fail = True
+
+    response = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("manager-token"),
+        json={},
+    )
+    current = client.get(
+        f"/api/v1/applications/{application['id']}",
+        headers=auth("student-token"),
+    ).json()
+
+    assert response.status_code == 503
+    assert current["status"] == "PENDING"
+    assert current["current_step"] == 2
+
+
+def test_expired_application_is_marked(client, db):
+    application = _create(client)
+    row = db.scalar(select(RoomApplication).where(RoomApplication.id == application["id"]))
+    step = db.scalar(
+        select(ApprovalStep).where(
+            ApprovalStep.application_id == application["id"],
+            ApprovalStep.step_no == 1,
+        )
+    )
+    assert row is not None and step is not None
+    step.deadline_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=1)
+    db.commit()
+
+    count = process_expired(db)
+
+    db.refresh(row)
+    assert count == 1
+    assert row.status == "EXPIRED"
+
+
+def test_pending_list_only_for_approvers(client):
+    _create(client)
+
+    manager = client.get(
+        "/api/v1/applications/pending",
+        headers=auth("manager-token"),
+    )
+    student = client.get(
+        "/api/v1/applications/pending",
+        headers=auth("student-token"),
+    )
+
+    assert manager.status_code == 200
+    assert manager.json()["total"] == 1
+    assert student.status_code == 403
+
+
+def test_other_user_cannot_view_application(client):
+    application = _create(client)
+
+    response = client.get(
+        f"/api/v1/applications/{application['id']}",
+        headers=auth("other-token"),
+    )
+
+    assert response.status_code == 403

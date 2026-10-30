@@ -1,0 +1,135 @@
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.d_client import get_d_client
+from app.m1_client import get_m1_client
+from app.main import app
+from app.shared.db import Base, get_db
+from app.shared.errors import ApiError
+
+STUDENT_PERMISSIONS = ["m2.application.create", "m2.application.read_self"]
+MANAGER_PERMISSIONS = [
+    "m2.application.create",
+    "m2.application.read_self",
+    "m2.application.approve",
+    "m2.application.read_all",
+]
+
+USERS = {
+    "student-token": {
+        "valid": True,
+        "user_id": 1,
+        "department_id": 1,
+        "roles": ["student"],
+        "permissions": STUDENT_PERMISSIONS,
+    },
+    "manager-token": {
+        "valid": True,
+        "user_id": 2,
+        "department_id": 1,
+        "roles": ["manager"],
+        "permissions": MANAGER_PERMISSIONS,
+    },
+    "other-token": {
+        "valid": True,
+        "user_id": 3,
+        "department_id": 2,
+        "roles": ["student"],
+        "permissions": STUDENT_PERMISSIONS,
+    },
+}
+
+
+class FakeDClient:
+    def introspect(self, token: str) -> dict[str, Any]:
+        return USERS.get(token, {"valid": False})
+
+    def get_space(self, token: str, space_id: int) -> dict[str, Any]:
+        if space_id == 1:
+            return {
+                "id": 1,
+                "code": "LIB-3F-01",
+                "name": "图书馆三楼",
+                "department_id": None,
+                "category": "public",
+                "status": "ENABLED",
+            }
+        return {
+            "id": space_id,
+            "code": "DISABLED",
+            "name": "停用空间",
+            "department_id": None,
+            "category": "public",
+            "status": "DISABLED",
+        }
+
+
+class FakeM1Client:
+    def __init__(self) -> None:
+        self.available = True
+        self.fail = False
+        self.created: list[dict[str, Any]] = []
+        self.released: list[tuple[str, str]] = []
+
+    def availability(self, space_id: int, start_at: str, end_at: str) -> dict[str, Any]:
+        return {
+            "space_id": space_id,
+            "start_at": start_at,
+            "end_at": end_at,
+            "available": self.available,
+        }
+
+    def create_restriction(self, payload: dict[str, Any], idempotency_key: str) -> dict[str, Any]:
+        if self.fail:
+            raise ApiError(503, "DEPENDENCY_UNAVAILABLE", "座位服务不可用")
+        self.created.append({"payload": payload, "key": idempotency_key})
+        return {"id": len(self.created)}
+
+    def release_restriction(self, source: str, source_ref: str) -> None:
+        self.released.append((source, source_ref))
+
+
+@pytest.fixture()
+def fake_d() -> FakeDClient:
+    return FakeDClient()
+
+
+@pytest.fixture()
+def fake_m1() -> FakeM1Client:
+    return FakeM1Client()
+
+
+@pytest.fixture()
+def db():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    session = testing_session()
+    try:
+        yield session
+    finally:
+        session.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()
+
+
+@pytest.fixture()
+def client(db, fake_d, fake_m1):
+    def override_get_db():
+        yield db
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_d_client] = lambda: fake_d
+    app.dependency_overrides[get_m1_client] = lambda: fake_m1
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()

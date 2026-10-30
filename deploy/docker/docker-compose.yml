@@ -56,5 +56,27 @@ services:
     ports:
       - "8001:8001"
 
+  m2-room-booking:
+    build:
+      context: ../..
+      dockerfile: services/m2-room-booking/Dockerfile
+    container_name: campus-m2-room-booking
+    environment:
+      M2_DATABASE_URL: mysql+pymysql://m2_user:m2_pass@mysql:3306/campus_m2?charset=utf8mb4
+      M2_D_BASE_URL: http://d-common:8000
+      M2_D_SERVICE_TOKEN: dev-m2-token
+      M2_M1_BASE_URL: http://m1-seat-booking:8001
+      M2_M1_SERVICE_TOKEN: dev-m2-token
+      M2_APPROVAL_TIMEOUT_HOURS: "24"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      d-common:
+        condition: service_started
+      m1-seat-booking:
+        condition: service_started
+    ports:
+      - "8002:8002"
+
 volumes:
   mysql_data:
