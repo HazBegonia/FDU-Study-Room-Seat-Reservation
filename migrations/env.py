@@ -3,12 +3,19 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app.catalog import models as catalog_models  # noqa: F401
-from app.identity import models as identity_models  # noqa: F401
 from app.shared.config import get_settings
 from app.shared.db import Base
 
 config = context.config
+service = config.get_main_option("service", "d")
+
+if service == "d":
+    from app.catalog import models as catalog_models  # noqa: F401
+    from app.identity import models as identity_models  # noqa: F401
+elif service == "m1":
+    from app.booking import models as booking_models  # noqa: F401
+else:
+    raise RuntimeError(f"unknown service for migrations: {service}")
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

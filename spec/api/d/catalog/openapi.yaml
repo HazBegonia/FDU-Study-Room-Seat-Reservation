@@ -158,6 +158,24 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
   /api/v1/seats/{id}:
+    get:
+      tags: [seats]
+      summary: 座位详情
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: 座位详情
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Seat'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
     patch:
       tags: [seats]
       summary: 更新座位

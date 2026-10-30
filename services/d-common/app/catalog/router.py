@@ -17,6 +17,7 @@ from app.catalog.service import (
     create_seat,
     create_space,
     get_open_rules,
+    get_seat,
     get_space,
     list_seats,
     list_spaces,
@@ -109,6 +110,15 @@ def create_seat_endpoint(
     _user: User = Depends(_catalog_manager),
 ) -> SeatOut:
     return SeatOut.model_validate(create_seat(db, space_id, payload))
+
+
+@router.get("/api/v1/seats/{seat_id}", response_model=SeatOut, tags=["seats"])
+def get_seat_endpoint(
+    seat_id: int,
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+) -> SeatOut:
+    return SeatOut.model_validate(get_seat(db, seat_id))
 
 
 @router.patch("/api/v1/seats/{seat_id}", response_model=SeatOut, tags=["seats"])

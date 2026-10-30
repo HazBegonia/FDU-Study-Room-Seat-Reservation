@@ -248,6 +248,11 @@ paths:
           in: path
           required: true
           schema: {type: integer}
+        - name: space_id
+          in: query
+          required: false
+          description: 传入时一并返回该空间的整室限制
+          schema: {type: integer}
       responses:
         '200':
           description: 座位状态
@@ -292,7 +297,7 @@ paths:
       parameters:
         - name: Idempotency-Key
           in: header
-          required: true
+          required: false
           schema: {type: string}
       requestBody:
         required: true

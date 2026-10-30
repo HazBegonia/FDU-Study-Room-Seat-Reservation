@@ -87,6 +87,13 @@ def update_space(db: Session, space_id: int, payload: UpdateSpaceRequest) -> Spa
     return space
 
 
+def get_seat(db: Session, seat_id: int) -> Seat:
+    seat = db.get(Seat, seat_id)
+    if seat is None:
+        raise ApiError(404, "SEAT_NOT_FOUND", "座位不存在")
+    return seat
+
+
 def list_seats(
     db: Session,
     space_id: int,

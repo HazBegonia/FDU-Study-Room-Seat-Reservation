@@ -34,6 +34,16 @@ def test_filter_spaces_by_category(client):
     assert response.json()["items"][0]["code"] == "CS-101"
 
 
+def test_get_seat_by_id(client):
+    token = login(client, "student1")
+
+    response = client.get("/api/v1/seats/1", headers=_auth(token))
+
+    assert response.status_code == 200
+    assert response.json()["code"] == "A-01"
+    assert response.json()["space_id"] == 1
+
+
 def test_list_seats_and_filter_by_socket(client):
     token = login(client, "student1")
     spaces = _spaces(client, token)["items"]
