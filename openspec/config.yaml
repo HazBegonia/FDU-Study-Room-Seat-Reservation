@@ -5,8 +5,8 @@ context: |
   先阅读根目录 AGENTS.md 与任务相关的 spec/；二者是项目规则与需求基线的事实来源。
   spec/ 尚未建立的内容应明确标记待补充，不得推断为已确认需求。
   openspec/ 用于变更提案与工作流，不能自行取代 spec/ 的需求、API 契约和 ADR。
-  前端：Vue 3、TypeScript、Vite；后端：Go（版本待确定，建议 1.22+）。
-  数据库：MySQL 8.x；迁移：golang-migrate；部署：Docker Compose、GitHub Actions。
+  前端：Vue 3、TypeScript、Vite；后端：Python 3.12、FastAPI、SQLAlchemy、Pydantic。
+  数据库：MySQL 8.x；迁移：Alembic；部署：Docker Compose、GitHub Actions。
   模块：M1 自习座位预约、M2 整教室预约与审批、M3 物业报修、D 公共层。
   D 按 RBAC、主数据、通知、审计子域拆分；跨模块及跨子域调用只能使用公开接口。
   M3 维修中下架整室座位，验收通过后恢复；M2 审批通过占用对应时段整室座位，驳回或超时撤销后回滚。
@@ -19,7 +19,7 @@ rules:
     - 提供可供人工评估的候选方案，记录待确认事项，不得声称方案已经获得批准。
   design:
     - 说明公开接口边界、权限、数据最小化和跨模块状态一致性；不得直接访问其他模块数据库。
-    - 架构决策关联 spec/decisions/；结构变更只能通过 migrations/ 中版本化的 up/down SQL，种子数据必须幂等。
+    - 架构决策关联 spec/decisions/；结构变更只能通过 migrations/ 中版本化的 Alembic revision（同时实现 upgrade 与 downgrade），种子数据必须幂等。
   specs:
     - 关联 spec/requirements/ 的需求与验收标准；标明新增或调整的基线内容及待人工确认的差异。
     - 涉及集成链路时覆盖 M3 到 M1、M2 到 M1 的状态恢复及座位状态来源追溯。
@@ -32,7 +32,7 @@ operations:
   apply:
     guidance:
       - 先确认方案已经过人工评估与确认，再写业务代码；AI 变更须人工验收后提交。
-      - 遵守 AGENTS.md 的分支与评审规则，不直接推送 main，不自行合并分支或解决合并冲突。
+      - 遵守 AGENTS.md 的协作规则；代码冲突由人处理，AI 不得自行合并或解决冲突。
   archive:
     guidance:
       - 检查变更与 spec/ 基线的对应关系；OpenSpec 归档不代表人工验收或需求基线已获批准。
