@@ -35,7 +35,7 @@ Authorization: Bearer <token>
   "status": "PENDING",
   "current_step": 1,
   "steps": [
-    {"step_no": 1, "approver_role": "manager", "decision": "PENDING"}
+    {"step_no": 1, "approver_role": "room_admin", "decision": "PENDING"}
   ]
 }
 ```

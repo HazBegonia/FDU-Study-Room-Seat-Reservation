@@ -13,7 +13,7 @@ from app.shared.db import Base, get_db
 from app.shared.errors import ApiError
 
 STUDENT_PERMISSIONS = ["m2.application.create", "m2.application.read_self"]
-MANAGER_PERMISSIONS = [
+ROOM_ADMIN_PERMISSIONS = [
     "m2.application.create",
     "m2.application.read_self",
     "m2.application.approve",
@@ -28,12 +28,12 @@ USERS = {
         "roles": ["student"],
         "permissions": STUDENT_PERMISSIONS,
     },
-    "manager-token": {
+    "room-admin-token": {
         "valid": True,
         "user_id": 2,
         "department_id": 1,
-        "roles": ["manager"],
-        "permissions": MANAGER_PERMISSIONS,
+        "roles": ["room_admin"],
+        "permissions": ROOM_ADMIN_PERMISSIONS,
     },
     "other-token": {
         "valid": True,

@@ -35,7 +35,7 @@ def _insert_booking(db, start_offset_minutes: int) -> Booking:
 def _checkin_code(client) -> str:
     response = client.get(
         "/api/v1/spaces/1/checkin-code",
-        headers=auth("manager-token"),
+        headers=auth("room-admin-token"),
     )
     assert response.status_code == 200
     return response.json()["code"]

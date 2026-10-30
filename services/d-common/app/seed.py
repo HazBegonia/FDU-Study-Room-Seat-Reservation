@@ -44,7 +44,7 @@ STUDENT_PERMISSIONS = {
     "m3.order.rate",
 }
 
-MANAGER_PERMISSIONS = STUDENT_PERMISSIONS | {
+ROOM_ADMIN_PERMISSIONS = STUDENT_PERMISSIONS | {
     "m1.booking.read_all",
     "m1.seat.manage",
     "m1.checkin.scan",
@@ -54,6 +54,13 @@ MANAGER_PERMISSIONS = STUDENT_PERMISSIONS | {
     "d.catalog.manage",
 }
 
+OPERATIONS_PERMISSIONS = {
+    "m1.booking.read_all",
+    "m1.stats.read",
+    "m2.application.read_all",
+    "m3.order.read_all",
+}
+
 REPAIR_PERMISSIONS = STUDENT_PERMISSIONS | {
     "m3.order.read_all",
     "m3.order.process",
@@ -61,7 +68,8 @@ REPAIR_PERMISSIONS = STUDENT_PERMISSIONS | {
 
 ROLE_PERMISSIONS = {
     "student": STUDENT_PERMISSIONS,
-    "manager": MANAGER_PERMISSIONS,
+    "room_admin": ROOM_ADMIN_PERMISSIONS,
+    "operations_admin": OPERATIONS_PERMISSIONS,
     "repair_staff": REPAIR_PERMISSIONS,
     "super_admin": {code for code, _, _ in PERMISSIONS},
 }
@@ -88,7 +96,8 @@ def seed(db: Session) -> None:
 
     users = [
         ("admin", "系统管理员", department, "super_admin"),
-        ("manager1", "自习室管理员", department, "manager"),
+        ("roomadmin1", "教室管理员", department, "room_admin"),
+        ("ops1", "运营管理员", department, "operations_admin"),
         ("student1", "测试学生", department, "student"),
         ("repair1", "维修人员", department, "repair_staff"),
     ]
@@ -123,7 +132,8 @@ def seed(db: Session) -> None:
 def _role_name(code: str) -> str:
     return {
         "student": "普通学生",
-        "manager": "管理员",
+        "room_admin": "教室管理员",
+        "operations_admin": "运营管理员",
         "repair_staff": "物业报修人员",
         "super_admin": "超级系统管理员",
     }[code]

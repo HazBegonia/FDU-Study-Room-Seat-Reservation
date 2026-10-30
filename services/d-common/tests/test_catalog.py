@@ -79,8 +79,8 @@ def test_student_cannot_create_space(client):
     assert response.json()["code"] == "FORBIDDEN"
 
 
-def test_manager_can_create_space_and_duplicate_is_rejected(client):
-    token = login(client, "manager1")
+def test_room_admin_can_create_space_and_duplicate_is_rejected(client):
+    token = login(client, "roomadmin1")
     payload = {"code": "TEST-01", "name": "测试空间", "category": "public"}
 
     created = client.post("/api/v1/spaces", headers=_auth(token), json=payload)
@@ -93,7 +93,7 @@ def test_manager_can_create_space_and_duplicate_is_rejected(client):
 
 
 def test_space_update_detects_version_conflict(client):
-    token = login(client, "manager1")
+    token = login(client, "roomadmin1")
     spaces = _spaces(client, token)["items"]
     lib = next(item for item in spaces if item["code"] == "LIB-3F-01")
 
@@ -115,7 +115,7 @@ def test_space_update_detects_version_conflict(client):
 
 
 def test_duplicate_seat_code_is_rejected(client):
-    token = login(client, "manager1")
+    token = login(client, "roomadmin1")
     spaces = _spaces(client, token)["items"]
     lib = next(item for item in spaces if item["code"] == "LIB-3F-01")
 
@@ -130,7 +130,7 @@ def test_duplicate_seat_code_is_rejected(client):
 
 
 def test_create_seat_with_invalid_socket_type(client):
-    token = login(client, "manager1")
+    token = login(client, "roomadmin1")
     spaces = _spaces(client, token)["items"]
     lib = next(item for item in spaces if item["code"] == "LIB-3F-01")
 
@@ -145,7 +145,7 @@ def test_create_seat_with_invalid_socket_type(client):
 
 
 def test_open_rules_are_seeded_and_validated(client):
-    token = login(client, "manager1")
+    token = login(client, "roomadmin1")
     spaces = _spaces(client, token)["items"]
     lib = next(item for item in spaces if item["code"] == "LIB-3F-01")
 

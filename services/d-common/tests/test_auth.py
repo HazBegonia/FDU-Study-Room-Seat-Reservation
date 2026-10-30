@@ -34,7 +34,7 @@ def test_me_requires_token(client):
 
 
 def test_introspect_returns_permissions_for_service(client):
-    token = login(client, "manager1")
+    token = login(client, "roomadmin1")
 
     response = client.post(
         "/internal/v1/auth/introspect",
@@ -45,7 +45,7 @@ def test_introspect_returns_permissions_for_service(client):
     assert response.status_code == 200
     body = response.json()
     assert body["valid"] is True
-    assert body["roles"] == ["manager"]
+    assert body["roles"] == ["room_admin"]
     assert "d.catalog.manage" in body["permissions"]
     assert "m2.application.approve" in body["permissions"]
 

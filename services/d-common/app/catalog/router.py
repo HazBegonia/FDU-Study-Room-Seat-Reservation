@@ -31,7 +31,7 @@ from app.shared.db import get_db
 from app.shared.deps import get_current_user, require_permission
 
 router = APIRouter()
-_catalog_manager = require_permission("d.catalog.manage")
+_catalog_admin = require_permission("d.catalog.manage")
 
 
 @router.get("/api/v1/spaces", response_model=SpacePage, tags=["spaces"])
@@ -57,7 +57,7 @@ def create_space_endpoint(
     payload: CreateSpaceRequest,
     request: Request,
     db: Session = Depends(get_db),
-    _user: User = Depends(_catalog_manager),
+    _user: User = Depends(_catalog_admin),
 ) -> SpaceOut:
     space = create_space(db, payload)
     record_event(
@@ -90,7 +90,7 @@ def update_space_endpoint(
     payload: UpdateSpaceRequest,
     request: Request,
     db: Session = Depends(get_db),
-    _user: User = Depends(_catalog_manager),
+    _user: User = Depends(_catalog_admin),
 ) -> SpaceOut:
     space = update_space(db, space_id, payload)
     record_event(
@@ -137,7 +137,7 @@ def create_seat_endpoint(
     payload: CreateSeatRequest,
     request: Request,
     db: Session = Depends(get_db),
-    _user: User = Depends(_catalog_manager),
+    _user: User = Depends(_catalog_admin),
 ) -> SeatOut:
     seat = create_seat(db, space_id, payload)
     record_event(
@@ -170,7 +170,7 @@ def update_seat_endpoint(
     payload: UpdateSeatRequest,
     request: Request,
     db: Session = Depends(get_db),
-    _user: User = Depends(_catalog_manager),
+    _user: User = Depends(_catalog_admin),
 ) -> SeatOut:
     seat = update_seat(db, seat_id, payload)
     record_event(
@@ -211,7 +211,7 @@ def replace_open_rules_endpoint(
     payload: OpenRulesRequest,
     request: Request,
     db: Session = Depends(get_db),
-    _user: User = Depends(_catalog_manager),
+    _user: User = Depends(_catalog_admin),
 ) -> OpenRulesOut:
     result = replace_open_rules(db, space_id, payload)
     record_event(

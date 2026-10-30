@@ -12,7 +12,7 @@ from app.shared.deps import UserContext
 from app.shared.errors import ApiError
 from app.shared.time import is_whole_hour, now_utc, to_utc_naive
 
-DEFAULT_FLOW = ["manager"]
+DEFAULT_FLOW = ["room_admin"]
 
 
 def _iso(value: datetime) -> str:
@@ -112,7 +112,7 @@ def get_application(db: Session, user: UserContext, application_id: int) -> Room
     if (
         application.applicant_id != user.user_id
         and "m2.application.read_all" not in user.permissions
-        and not ({"manager", "super_admin"} & user.roles)
+        and not ({"room_admin", "operations_admin", "super_admin"} & user.roles)
     ):
         raise ApiError(403, "FORBIDDEN", "无权查看该申请")
     return application

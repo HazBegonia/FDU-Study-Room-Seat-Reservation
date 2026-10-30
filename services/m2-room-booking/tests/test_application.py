@@ -62,7 +62,7 @@ def test_single_approval_writes_back_to_m1(client, fake_m1):
 
     approval = client.post(
         f"/api/v1/applications/{application['id']}/approve",
-        headers=auth("manager-token"),
+        headers=auth("room-admin-token"),
         json={"comment": "通过"},
     )
 
@@ -74,18 +74,18 @@ def test_single_approval_writes_back_to_m1(client, fake_m1):
 
 
 def test_custom_multi_level_flow(client, db):
-    db.add(ApprovalFlow(space_id=1, steps=["manager", "manager"]))
+    db.add(ApprovalFlow(space_id=1, steps=["room_admin", "room_admin"]))
     db.commit()
     application = _create(client)
 
     first = client.post(
         f"/api/v1/applications/{application['id']}/approve",
-        headers=auth("manager-token"),
+        headers=auth("room-admin-token"),
         json={},
     )
     second = client.post(
         f"/api/v1/applications/{application['id']}/approve",
-        headers=auth("manager-token"),
+        headers=auth("room-admin-token"),
         json={},
     )
 
@@ -96,11 +96,11 @@ def test_custom_multi_level_flow(client, db):
 
 
 def test_self_approval_is_rejected(client):
-    application = _create(client, token="manager-token")
+    application = _create(client, token="room-admin-token")
 
     response = client.post(
         f"/api/v1/applications/{application['id']}/approve",
-        headers=auth("manager-token"),
+        headers=auth("room-admin-token"),
         json={},
     )
 
@@ -125,7 +125,7 @@ def test_reject_does_not_write_back(client, fake_m1):
 
     response = client.post(
         f"/api/v1/applications/{application['id']}/reject",
-        headers=auth("manager-token"),
+        headers=auth("room-admin-token"),
         json={"comment": "时段冲突"},
     )
 
@@ -152,7 +152,7 @@ def test_final_approval_rechecks_availability(client, fake_m1):
 
     response = client.post(
         f"/api/v1/applications/{application['id']}/approve",
-        headers=auth("manager-token"),
+        headers=auth("room-admin-token"),
         json={},
     )
     current = client.get(
@@ -173,7 +173,7 @@ def test_m1_failure_keeps_application_pending(client, fake_m1):
 
     response = client.post(
         f"/api/v1/applications/{application['id']}/approve",
-        headers=auth("manager-token"),
+        headers=auth("room-admin-token"),
         json={},
     )
     current = client.get(
@@ -209,17 +209,17 @@ def test_expired_application_is_marked(client, db):
 def test_pending_list_only_for_approvers(client):
     _create(client)
 
-    manager = client.get(
+    room_admin = client.get(
         "/api/v1/applications/pending",
-        headers=auth("manager-token"),
+        headers=auth("room-admin-token"),
     )
     student = client.get(
         "/api/v1/applications/pending",
         headers=auth("student-token"),
     )
 
-    assert manager.status_code == 200
-    assert manager.json()["total"] == 1
+    assert room_admin.status_code == 200
+    assert room_admin.json()["total"] == 1
     assert student.status_code == 403
 
 

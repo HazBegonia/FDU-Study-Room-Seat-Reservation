@@ -229,7 +229,7 @@ components:
       required: [step_no, approver_role, decision]
       properties:
         step_no: {type: integer}
-        approver_role: {type: string, example: manager}
+        approver_role: {type: string, example: room_admin}
         approver_id: {type: [integer, 'null']}
         decision:
           type: string

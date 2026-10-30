@@ -7,11 +7,14 @@
 | 角色 | 标识 | 定位 |
 |---|---|---|
 | 普通学生 | `student` | 预约座位、提交教室申请、报修、验收、评价 |
-| 管理员 | `manager` | 管理自习室、座位、开放时间、签到码，查看预约统计，审批整教室申请 |
+| 教室管理员 | `room_admin` | 管理自习室、座位、开放时间、签到码，查看预约统计，审批整教室申请 |
+| 运营管理员 | `operations_admin` | 只读查看预约、申请、工单和统计 |
 | 物业报修人员 | `repair_staff` | 接单、开始维修、提交完工 |
 | 超级系统管理员 | `super_admin` | 系统配置、角色授权、主数据、派单、超时升级、验收、全量查询 |
 
-管理员统一承担原“自习室管理员”和“教室审批管理员”的职责；不再单设这两个角色。超级管理员同时承担运营统计、维修派单、超时升级和验收。管理类角色继承 `student` 的基础能力，再叠加管理权限。
+- 教室管理员继承 `student` 的基础能力，再叠加空间管理和审批权限。
+- 运营管理员是只读角色，不继承预约、申请、报修的创建权限。
+- 超级管理员拥有全部权限，负责系统配置和异常兜底。
 
 ## 权限点
 
@@ -43,40 +46,39 @@
 
 ## 角色与权限
 
-| 权限点 | student | manager | repair_staff | super_admin |
-|---|---|---|---|---|
-| `m1.booking.create` | ✓ | ✓ | ✓ | ✓ |
-| `m1.booking.read_self` | ✓ | ✓ | ✓ | ✓ |
-| `m1.booking.read_all` | | ✓ | | ✓ |
-| `m1.seat.manage` | | ✓ | | ✓ |
-| `m1.checkin.scan` | | ✓ | | ✓ |
-| `m1.stats.read` | | ✓ | | ✓ |
-| `m2.application.create` | ✓ | ✓ | ✓ | ✓ |
-| `m2.application.read_self` | ✓ | ✓ | ✓ | ✓ |
-| `m2.application.approve` | | ✓ | | ✓ |
-| `m2.application.read_all` | | ✓ | | ✓ |
-| `m3.order.create` | ✓ | ✓ | ✓ | ✓ |
-| `m3.order.read_self` | ✓ | ✓ | ✓ | ✓ |
-| `m3.order.read_all` | | | ✓ | ✓ |
-| `m3.order.assign` | | | | ✓ |
-| `m3.order.process` | | | ✓ | ✓ |
-| `m3.order.accept_self` | ✓ | ✓ | ✓ | ✓ |
-| `m3.order.accept_all` | | | | ✓ |
-| `m3.order.rate` | ✓ | ✓ | ✓ | ✓ |
-| `d.user.manage` | | | | ✓ |
-| `d.role.manage` | | | | ✓ |
-| `d.catalog.manage` | | ✓ | | ✓ |
-| `d.audit.read` | | | | ✓ |
-| `d.notification.read` | | | | ✓ |
+| 权限点 | student | room_admin | operations_admin | repair_staff | super_admin |
+|---|---|---|---|---|---|
+| `m1.booking.create` | ✓ | ✓ | | ✓ | ✓ |
+| `m1.booking.read_self` | ✓ | ✓ | | ✓ | ✓ |
+| `m1.booking.read_all` | | ✓ | ✓ | | ✓ |
+| `m1.seat.manage` | | ✓ | | | ✓ |
+| `m1.checkin.scan` | | ✓ | | | ✓ |
+| `m1.stats.read` | | ✓ | ✓ | | ✓ |
+| `m2.application.create` | ✓ | ✓ | | ✓ | ✓ |
+| `m2.application.read_self` | ✓ | ✓ | | ✓ | ✓ |
+| `m2.application.approve` | | ✓ | | | ✓ |
+| `m2.application.read_all` | | ✓ | ✓ | | ✓ |
+| `m3.order.create` | ✓ | ✓ | | ✓ | ✓ |
+| `m3.order.read_self` | ✓ | ✓ | | ✓ | ✓ |
+| `m3.order.read_all` | | | ✓ | ✓ | ✓ |
+| `m3.order.assign` | | | | | ✓ |
+| `m3.order.process` | | | | ✓ | ✓ |
+| `m3.order.accept_self` | ✓ | ✓ | | ✓ | ✓ |
+| `m3.order.accept_all` | | | | | ✓ |
+| `m3.order.rate` | ✓ | ✓ | | ✓ | ✓ |
+| `d.user.manage` | | | | | ✓ |
+| `d.role.manage` | | | | | ✓ |
+| `d.catalog.manage` | | ✓ | | | ✓ |
+| `d.audit.read` | | | | | ✓ |
+| `d.notification.read` | | | | | ✓ |
 
 ## 数据范围
-
-同一权限下再按资源归属过滤：
 
 | 角色 | 数据范围 |
 |---|---|
 | `student` | 本人 |
-| `manager` | 被分配的空间或院系 |
+| `room_admin` | 被分配的空间或院系 |
+| `operations_admin` | 全量只读 |
 | `repair_staff` | 派给自己的工单 |
 | `super_admin` | 全量 |
 

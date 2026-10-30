@@ -12,7 +12,7 @@ from app.main import app
 from app.shared.db import Base, get_db
 
 STUDENT_PERMISSIONS = ["m1.booking.create", "m1.booking.read_self"]
-MANAGER_PERMISSIONS = [
+ROOM_ADMIN_PERMISSIONS = [
     "m1.booking.create",
     "m1.booking.read_self",
     "m1.booking.read_all",
@@ -86,12 +86,12 @@ USERS = {
         "roles": ["student"],
         "permissions": STUDENT_PERMISSIONS,
     },
-    "manager-token": {
+    "room-admin-token": {
         "valid": True,
         "user_id": 3,
         "department_id": 1,
-        "roles": ["manager"],
-        "permissions": MANAGER_PERMISSIONS,
+        "roles": ["room_admin"],
+        "permissions": ROOM_ADMIN_PERMISSIONS,
     },
 }
 
