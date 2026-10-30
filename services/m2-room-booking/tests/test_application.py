@@ -132,6 +132,32 @@ def test_cancel_pending_application(client):
     assert response.json()["status"] == "CANCELLED"
 
 
+def test_final_approval_rechecks_availability(client, fake_m1):
+    application = _create(client)
+    client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("manager-token"),
+        json={},
+    )
+    fake_m1.available = False
+
+    response = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("manager-token"),
+        json={},
+    )
+    current = client.get(
+        f"/api/v1/applications/{application['id']}",
+        headers=auth("student-token"),
+    ).json()
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "SPACE_UNAVAILABLE"
+    assert current["status"] == "PENDING"
+    assert current["current_step"] == 2
+    assert fake_m1.created == []
+
+
 def test_m1_failure_keeps_application_pending(client, fake_m1):
     application = _create(client)
     client.post(

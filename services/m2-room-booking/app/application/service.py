@@ -183,6 +183,13 @@ def approve(
     last_step = step.step_no == max(item.step_no for item in application.steps)
 
     if last_step:
+        availability = m1_client.availability(
+            application.space_id,
+            _iso(application.start_at),
+            _iso(application.end_at),
+        )
+        if not availability.get("available", False):
+            raise ApiError(409, "SPACE_UNAVAILABLE", "该时段已被占用")
         m1_client.create_restriction(
             {
                 "source": "M2_ROOM",
