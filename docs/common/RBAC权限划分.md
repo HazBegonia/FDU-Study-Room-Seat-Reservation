@@ -1,0 +1,96 @@
+# RBAC 权限划分
+
+状态：草案。
+
+## 角色
+
+| 角色 | 标识 | 定位 |
+|---|---|---|
+| 普通学生 | `student` | 预约座位、提交教室申请、报修、验收、评价 |
+| 管理员 | `manager` | 管理自习室、座位、开放时间、签到码，查看预约统计，审批整教室申请 |
+| 物业报修人员 | `repair_staff` | 接单、开始维修、提交完工 |
+| 超级系统管理员 | `super_admin` | 系统配置、角色授权、主数据、派单、超时升级、验收、全量查询 |
+
+管理员统一承担原“自习室管理员”和“教室审批管理员”的职责；不再单设这两个角色。超级管理员同时承担运营统计、维修派单、超时升级和验收。管理类角色继承 `student` 的基础能力，再叠加管理权限。
+
+## 权限点
+
+| 模块 | 权限点 | 说明 |
+|---|---|---|
+| M1 | `m1.booking.create` | 创建预约 |
+| M1 | `m1.booking.read_self` | 查看本人预约 |
+| M1 | `m1.booking.read_all` | 查看全部预约 |
+| M1 | `m1.seat.manage` | 管理座位状态 |
+| M1 | `m1.checkin.scan` | 生成、查看签到码 |
+| M1 | `m1.stats.read` | 查看预约统计 |
+| M2 | `m2.application.create` | 提交教室申请 |
+| M2 | `m2.application.read_self` | 查看本人申请 |
+| M2 | `m2.application.approve` | 审批申请 |
+| M2 | `m2.application.read_all` | 查看全部申请 |
+| M3 | `m3.order.create` | 报修 |
+| M3 | `m3.order.read_self` | 查看本人工单 |
+| M3 | `m3.order.read_all` | 查看全部工单 |
+| M3 | `m3.order.assign` | 派单 |
+| M3 | `m3.order.process` | 接单与维修 |
+| M3 | `m3.order.accept_self` | 验收本人上报的工单 |
+| M3 | `m3.order.accept_all` | 验收全部工单 |
+| M3 | `m3.order.rate` | 评价 |
+| D | `d.user.manage` | 用户管理 |
+| D | `d.role.manage` | 角色与授权 |
+| D | `d.catalog.manage` | 空间与座位主数据 |
+| D | `d.audit.read` | 查询审计 |
+| D | `d.notification.read` | 查询通知 |
+
+## 角色与权限
+
+| 权限点 | student | manager | repair_staff | super_admin |
+|---|---|---|---|---|
+| `m1.booking.create` | ✓ | ✓ | ✓ | ✓ |
+| `m1.booking.read_self` | ✓ | ✓ | ✓ | ✓ |
+| `m1.booking.read_all` | | ✓ | | ✓ |
+| `m1.seat.manage` | | ✓ | | ✓ |
+| `m1.checkin.scan` | | ✓ | | ✓ |
+| `m1.stats.read` | | ✓ | | ✓ |
+| `m2.application.create` | ✓ | ✓ | ✓ | ✓ |
+| `m2.application.read_self` | ✓ | ✓ | ✓ | ✓ |
+| `m2.application.approve` | | ✓ | | ✓ |
+| `m2.application.read_all` | | ✓ | | ✓ |
+| `m3.order.create` | ✓ | ✓ | ✓ | ✓ |
+| `m3.order.read_self` | ✓ | ✓ | ✓ | ✓ |
+| `m3.order.read_all` | | | ✓ | ✓ |
+| `m3.order.assign` | | | | ✓ |
+| `m3.order.process` | | | ✓ | ✓ |
+| `m3.order.accept_self` | ✓ | ✓ | ✓ | ✓ |
+| `m3.order.accept_all` | | | | ✓ |
+| `m3.order.rate` | ✓ | ✓ | ✓ | ✓ |
+| `d.user.manage` | | | | ✓ |
+| `d.role.manage` | | | | ✓ |
+| `d.catalog.manage` | | ✓ | | ✓ |
+| `d.audit.read` | | | | ✓ |
+| `d.notification.read` | | | | ✓ |
+
+## 数据范围
+
+同一权限下再按资源归属过滤：
+
+| 角色 | 数据范围 |
+|---|---|
+| `student` | 本人 |
+| `manager` | 被分配的空间或院系 |
+| `repair_staff` | 派给自己的工单 |
+| `super_admin` | 全量 |
+
+授权记录包含 `scope_type`（`global` / `department` / `space`）与 `scope_id`。
+
+## 授权与账号
+
+- `super_admin` 由种子数据创建，首次登录后必须修改初始密码。
+- 其他角色由 `super_admin` 授予，不写死在代码里。
+- 角色与权限点存于 D 的 `roles`、`permissions`、`role_permissions`、`user_roles`。
+- 停用账号或撤销角色后，新的授权请求立即使用最新结果。
+
+## 校验位置
+
+1. D 负责认证、角色与权限点判断，返回可信的用户 ID、院系、角色、权限与数据范围。
+2. 业务模块在接口层再做一次资源归属校验，不采信请求体中的用户 ID、角色或院系。
+3. 服务间调用使用 `X-Service-Token`，来源必须与服务身份绑定。
