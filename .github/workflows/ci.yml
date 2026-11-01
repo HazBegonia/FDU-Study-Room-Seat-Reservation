@@ -107,3 +107,43 @@ jobs:
         run: npm run build
       - name: Test
         run: npm test
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: rootpass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -prootpass"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            services/d-common/pyproject.toml
+            services/m1-seat-booking/pyproject.toml
+            services/m2-room-booking/pyproject.toml
+            services/m3-repair/pyproject.toml
+      - name: Install services
+        run: |
+          pip install -e services/d-common
+          pip install -e services/m1-seat-booking
+          pip install -e services/m2-room-booking
+          pip install -e services/m3-repair
+          pip install pytest httpx pymysql
+      - name: Integration tests
+        env:
+          IT_MYSQL_HOST: 127.0.0.1
+          IT_MYSQL_PORT: "3306"
+          IT_MYSQL_USER: root
+          IT_MYSQL_PASSWORD: rootpass
+        run: pytest tests/integration -q
