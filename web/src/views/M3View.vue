@@ -359,6 +359,9 @@ onMounted(async () => {
                 </template>
                 <button v-if="canStart(order)" @click="act(order, 'start')">开始维修</button>
                 <button v-if="canComplete(order)" class="secondary" @click="complete(order)">提交完工</button>
+                <button v-if="isAdmin && order.status === 'COMPLETED'" @click="accept(order)">
+                  验收
+                </button>
                 <button v-if="canCancel(order)" class="danger" @click="act(order, 'cancel')">取消</button>
               </div>
             </td>

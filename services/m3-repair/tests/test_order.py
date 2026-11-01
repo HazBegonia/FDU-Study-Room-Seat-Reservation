@@ -149,6 +149,22 @@ def test_complete_accept_and_rate(client, fake_m1, fake_notification):
     assert len(fake_notification.sent) >= 3
 
 
+def test_super_admin_can_accept_completed_order(client):
+    order = _create(client)
+    _assign(client, order["id"])
+    client.post(f"/api/v1/orders/{order['id']}/start", headers=auth("staff-token"))
+    client.post(f"/api/v1/orders/{order['id']}/complete", headers=auth("staff-token"), json={})
+
+    response = client.post(
+        f"/api/v1/orders/{order['id']}/accept",
+        headers=auth("admin-token"),
+        json={"comment": "管理员验收"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ACCEPTED"
+
+
 def test_duplicate_rating_is_rejected(client):
     order = _create(client)
     _assign(client, order["id"])

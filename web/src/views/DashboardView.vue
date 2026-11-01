@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
-import { errorMessage, m1Api, m2Api, m3Api } from '../lib/http'
+import { dApi, errorMessage, m1Api, m2Api, m3Api } from '../lib/http'
 import { endOfDayIso, localDateTime, today, toIso } from '../lib/format'
 import { useAuthStore } from '../stores/auth'
 
@@ -9,6 +9,11 @@ interface SpaceStat {
   space_id: number
   bookings: number
   violations: number
+}
+
+interface Space {
+  id: number
+  name: string
 }
 
 interface Application {
@@ -19,8 +24,16 @@ interface Order {
   status: string
 }
 
+interface ChartItem {
+  key: string
+  label: string
+  value: number
+  color: string
+}
+
 const auth = useAuthStore()
 const spaces = ref<SpaceStat[]>([])
+const spacesCatalog = ref<Space[]>([])
 const applications = ref<Application[]>([])
 const orders = ref<Order[]>([])
 const from = ref(dateOffset(-7))
@@ -36,6 +49,14 @@ const applicationLabels: Record<string, string> = {
   CANCELLED: '已撤销',
 }
 
+const applicationColors: Record<string, string> = {
+  PENDING: '#1f4e79',
+  APPROVED: '#3f6653',
+  REJECTED: '#9b2c2c',
+  EXPIRED: '#8a5a12',
+  CANCELLED: '#8d9b99',
+}
+
 const orderLabels: Record<string, string> = {
   REPORTED: '待派单',
   ASSIGNED: '已派单',
@@ -46,10 +67,38 @@ const orderLabels: Record<string, string> = {
   CANCELLED: '已取消',
 }
 
+const orderColors: Record<string, string> = {
+  REPORTED: '#1f4e79',
+  ASSIGNED: '#4b6b8a',
+  IN_PROGRESS: '#8a5a12',
+  COMPLETED: '#6b7f5e',
+  ACCEPTED: '#3f6653',
+  RATED: '#2f5d50',
+  CANCELLED: '#8d9b99',
+}
+
 function dateOffset(days: number): string {
   const value = new Date()
   value.setDate(value.getDate() + days)
   return value.toISOString().slice(0, 10)
+}
+
+function spaceLabel(id: number): string {
+  return spacesCatalog.value.find((space) => space.id === id)?.name ?? `空间 ${id}`
+}
+
+function donutGradient(items: ChartItem[]): string {
+  const visible = items.filter((item) => item.value > 0)
+  const total = visible.reduce((sum, item) => sum + item.value, 0)
+  if (total === 0) return '#dfe6e3'
+  let accumulated = 0
+  const parts = visible.map((item) => {
+    const start = (accumulated / total) * 100
+    accumulated += item.value
+    const end = (accumulated / total) * 100
+    return `${item.color} ${start}% ${end}%`
+  })
+  return `conic-gradient(${parts.join(', ')})`
 }
 
 const totalBookings = computed(() => spaces.value.reduce((sum, item) => sum + item.bookings, 0))
@@ -67,46 +116,51 @@ const openOrders = computed(
 )
 
 const spaceBars = computed(() =>
-  spaces.value.map((item) => ({ label: `空间 ${item.space_id}`, value: item.bookings })),
+  spaces.value.map((item) => ({ label: spaceLabel(item.space_id), value: item.bookings })),
 )
+const maxSpace = computed(() => Math.max(1, ...spaceBars.value.map((item) => item.value)))
 
-const applicationBars = computed(() =>
+const applicationBars = computed<ChartItem[]>(() =>
   Object.entries(applicationLabels).map(([status, label]) => ({
+    key: status,
     label,
+    color: applicationColors[status],
     value: applications.value.filter((item) => item.status === status).length,
   })),
 )
 
-const orderBars = computed(() =>
+const orderBars = computed<ChartItem[]>(() =>
   Object.entries(orderLabels).map(([status, label]) => ({
+    key: status,
     label,
+    color: orderColors[status],
     value: orders.value.filter((item) => item.status === status).length,
   })),
 )
 
-const maxSpace = computed(() => Math.max(1, ...spaceBars.value.map((item) => item.value)))
-const maxApplication = computed(() =>
-  Math.max(1, ...applicationBars.value.map((item) => item.value)),
-)
-const maxOrder = computed(() => Math.max(1, ...orderBars.value.map((item) => item.value)))
+const applicationDonut = computed(() => donutGradient(applicationBars.value))
+const orderDonut = computed(() => donutGradient(orderBars.value))
 
 async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [statsResponse, applicationsResponse, ordersResponse] = await Promise.all([
-      m1Api.get('/api/v1/admin/stats', {
-        params: {
-          from: toIso(localDateTime(from.value, 0)),
-          to: endOfDayIso(to.value),
-        },
-      }),
-      m2Api.get('/api/v1/applications', { params: { page_size: 100 } }),
-      m3Api.get('/api/v1/orders', { params: { page_size: 100 } }),
-    ])
+    const [statsResponse, applicationsResponse, ordersResponse, spacesResponse] =
+      await Promise.all([
+        m1Api.get('/api/v1/admin/stats', {
+          params: {
+            from: toIso(localDateTime(from.value, 0)),
+            to: endOfDayIso(to.value),
+          },
+        }),
+        m2Api.get('/api/v1/applications', { params: { page_size: 100 } }),
+        m3Api.get('/api/v1/orders', { params: { page_size: 100 } }),
+        dApi.get('/api/v1/spaces', { params: { page_size: 100 } }),
+      ])
     spaces.value = statsResponse.data.spaces
     applications.value = applicationsResponse.data.items
     orders.value = ordersResponse.data.items
+    spacesCatalog.value = spacesResponse.data.items
   } catch (err) {
     error.value = errorMessage(err)
   } finally {
@@ -158,42 +212,46 @@ onMounted(load)
     <div class="card">
       <h2>各空间预约量</h2>
       <div v-if="spaceBars.length === 0" class="hint">该时段没有预约数据。</div>
-      <div class="chart-list">
-        <div v-for="item in spaceBars" :key="item.label" class="chart-row">
-          <span class="chart-label">{{ item.label }}</span>
-          <div class="chart-track">
-            <div class="chart-fill" :style="{ width: `${(item.value / maxSpace) * 100}%` }"></div>
-          </div>
-          <span class="chart-value">{{ item.value }}</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>整教室申请状态</h2>
-      <div class="chart-list">
-        <div v-for="item in applicationBars" :key="item.label" class="chart-row">
-          <span class="chart-label">{{ item.label }}</span>
-          <div class="chart-track">
+      <div v-else class="vchart">
+        <div v-for="item in spaceBars" :key="item.label" class="vbar">
+          <span class="vbar-value">{{ item.value }}</span>
+          <div class="vbar-track">
             <div
-              class="chart-fill"
-              :style="{ width: `${(item.value / maxApplication) * 100}%` }"
+              class="vbar-fill"
+              :style="{ height: `${(item.value / maxSpace) * 100}%` }"
             ></div>
           </div>
-          <span class="chart-value">{{ item.value }}</span>
+          <span class="vbar-label">{{ item.label }}</span>
         </div>
       </div>
     </div>
 
-    <div class="card">
-      <h2>报修工单状态</h2>
-      <div class="chart-list">
-        <div v-for="item in orderBars" :key="item.label" class="chart-row">
-          <span class="chart-label">{{ item.label }}</span>
-          <div class="chart-track">
-            <div class="chart-fill" :style="{ width: `${(item.value / maxOrder) * 100}%` }"></div>
-          </div>
-          <span class="chart-value">{{ item.value }}</span>
+    <div class="dashboard-grid">
+      <div class="card">
+        <h2>整教室申请状态</h2>
+        <div class="donut-wrap">
+          <div class="donut" :style="{ background: applicationDonut }" aria-hidden="true"></div>
+          <ul class="legend">
+            <li v-for="item in applicationBars" :key="item.key">
+              <span class="legend-dot" :style="{ background: item.color }"></span>
+              <span>{{ item.label }}</span>
+              <strong>{{ item.value }}</strong>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>报修工单状态</h2>
+        <div class="donut-wrap">
+          <div class="donut" :style="{ background: orderDonut }" aria-hidden="true"></div>
+          <ul class="legend">
+            <li v-for="item in orderBars" :key="item.key">
+              <span class="legend-dot" :style="{ background: item.color }"></span>
+              <span>{{ item.label }}</span>
+              <strong>{{ item.value }}</strong>
+            </li>
+          </ul>
         </div>
       </div>
     </div>
