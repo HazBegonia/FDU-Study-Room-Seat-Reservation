@@ -4,6 +4,57 @@
 
 当前已建立目录骨架，多个目录仅包含 `.gitkeep` 占位文件，尚不代表功能已经实现。各模块草案已按统一技术栈整理到 `docs/` 对应目录，正式基线与实现尚未开始，后续按[仓库文件组织计划](docs/仓库文件组织计划.md)推进。
 
+## 快速开始
+
+### 方式一：Docker（推荐）
+
+要求：Docker Desktop（Windows 需要 WSL2）、Node.js 22。
+
+```bash
+git clone https://github.com/HazBegonia/FDU-Study-Room-Seat-Reservation.git
+cd FDU-Study-Room-Seat-Reservation
+
+docker compose -f deploy/docker/docker-compose.yml up -d --build
+
+cd web
+npm ci
+npm run dev
+```
+
+打开 http://localhost:5173。
+
+Compose 会自动创建四个数据库、执行迁移和 D 的种子。
+详细说明见 [deploy/docker/README.md](deploy/docker/README.md)。
+
+如果本机 3306 端口已被 MySQL 占用，先停止本机 MySQL，或把 compose 的端口改成 `3307:3306`。
+
+### 方式二：本地原生开发
+
+要求：Python 3.12、Node.js 22、MySQL 8。
+
+首次运行需要建库、安装依赖、执行迁移和种子，完整命令见
+[deploy/dev/README.md](deploy/dev/README.md)。
+
+初始化完成后，日常启动：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\dev\start-all.ps1
+cd web
+npm run dev
+```
+
+### 演示账号
+
+| 账号 | 角色 | 密码 |
+|---|---|---|
+| `student1` | 普通学生 | `ChangeMe123!` |
+| `roomadmin1` | 教室管理员 | `ChangeMe123!` |
+| `ops1` | 运营管理员 | `ChangeMe123!` |
+| `repair1` | 物业报修人员 | `ChangeMe123!` |
+| `admin` | 超级系统管理员 | `ChangeMe123!` |
+
+服务端口：D 8000、M1 8001、M2 8002、M3 8003、前端 5173。
+
 ## 文件目录
 
 以下展示当前主要目录，省略 Git 元数据、本地工具运行目录和 `.gitkeep` 文件。
