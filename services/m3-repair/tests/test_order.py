@@ -100,6 +100,26 @@ def test_admin_cannot_start_or_complete_repair(client):
     assert admin_complete.status_code == 403
 
 
+def test_start_blocked_by_active_booking(client, fake_m1):
+    order = _create(client)
+    _assign(client, order["id"])
+    fake_m1.active_bookings_result = [{"id": 99}]
+
+    response = client.post(
+        f"/api/v1/orders/{order['id']}/start",
+        headers=auth("staff-token"),
+    )
+    current = client.get(
+        f"/api/v1/orders/{order['id']}",
+        headers=auth("student-token"),
+    ).json()
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "SPACE_HAS_BOOKINGS"
+    assert current["status"] == "ASSIGNED"
+    assert fake_m1.created == []
+
+
 def test_start_failure_keeps_order_assigned(client, fake_m1):
     order = _create(client)
     _assign(client, order["id"])
@@ -225,20 +245,25 @@ def test_list_all_requires_permission(client):
     assert student.status_code == 403
 
 
-def test_escalation_marks_order(client, db, fake_notification):
+def test_escalation_notifies_super_admin(client, db, fake_d, fake_notification):
     order = _create(client)
     row = db.scalar(select(RepairOrder).where(RepairOrder.id == order["id"]))
     assert row is not None
     row.created_at = now_utc() - timedelta(hours=48)
     db.commit()
 
-    count = process_escalations(db, notification=fake_notification)
+    count = process_escalations(
+        db,
+        notification=fake_notification,
+        d_client=fake_d,
+    )
 
     db.refresh(row)
     event_types = [event.event_type for event in row.events]
     assert count == 1
     assert "ESCALATED" in event_types
     assert fake_notification.sent[0]["type"] == "REPAIR_UPDATE"
+    assert fake_notification.sent[0]["recipient_id"] == 3
 
 
 def test_other_student_cannot_accept(client):

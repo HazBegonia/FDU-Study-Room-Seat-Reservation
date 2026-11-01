@@ -128,7 +128,7 @@ def test_two_repair_orders_release_independently(stack: Stack):
     assert availability(stack, 1, start, end)["available"] is True
 
 
-def test_seat_state_traces_m1_and_m3_sources(stack: Stack):
+def test_repair_start_blocks_active_booking_and_traces_sources(stack: Stack):
     student = login(stack, "student1")
     admin = login(stack, "admin")
     repair = login(stack, "repair1")
@@ -142,16 +142,29 @@ def test_seat_state_traces_m1_and_m3_sources(stack: Stack):
         timeout=10,
     )
     assert booking.status_code == 201, booking.text
+    booking_id = booking.json()["id"]
+
+    state_before = seat_state(stack, 1, 1)
+    assert {item["source"] for item in state_before["restrictions"]} == {"M1_BOOKING"}
 
     order = create_order(stack, student, 1, "集成测试：来源追溯")
     assert order_action(
         stack, admin, order["id"], "assign", {"assignee_id": repair_id}
     ).status_code == 200
+    blocked = order_action(stack, repair, order["id"], "start")
+    assert blocked.status_code == 409
+    assert blocked.json()["code"] == "SPACE_HAS_BOOKINGS"
+
+    cancelled = httpx.post(
+        f"{stack.m1_url}/api/v1/bookings/{booking_id}/cancel",
+        headers=auth(student),
+        timeout=10,
+    )
+    assert cancelled.status_code == 200
     assert order_action(stack, repair, order["id"], "start").status_code == 200
 
-    state = seat_state(stack, 1, 1)
-    sources = {item["source"] for item in state["restrictions"]}
-    assert sources == {"M1_BOOKING", "M3_REPAIR"}
+    state_after = seat_state(stack, 1, 1)
+    assert {item["source"] for item in state_after["restrictions"]} == {"M3_REPAIR"}
 
 
 def test_restriction_writeback_is_idempotent(stack: Stack):

@@ -213,6 +213,26 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /internal/v1/users:
+    get:
+      tags: [internal]
+      summary: 按角色查询用户
+      security:
+        - serviceToken: []
+      parameters:
+        - name: role
+          in: query
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: 用户列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /internal/v1/auth/introspect:
     post:
       tags: [internal]

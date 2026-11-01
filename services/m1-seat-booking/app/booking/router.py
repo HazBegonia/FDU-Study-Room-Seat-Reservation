@@ -23,6 +23,7 @@ from app.booking.schemas import (
     StatsOut,
 )
 from app.booking.service import (
+    active_bookings,
     cancel_booking,
     check_in,
     create_booking,
@@ -237,6 +238,22 @@ def seat_state_endpoint(
             RestrictionOut.model_validate(item) for item in data["restrictions"]
         ],
     )
+
+
+@router.get(
+    "/internal/v1/spaces/{space_id}/active-bookings",
+    response_model=list[BookingOut],
+    tags=["internal"],
+)
+def active_bookings_endpoint(
+    space_id: int,
+    _service: str = Depends(require_service_token),
+    db: Session = Depends(get_db),
+) -> list[BookingOut]:
+    return [
+        BookingOut.model_validate(booking)
+        for booking in active_bookings(db, space_id)
+    ]
 
 
 @router.get(

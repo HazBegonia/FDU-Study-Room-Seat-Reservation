@@ -82,6 +82,11 @@ class FakeDClient:
     def introspect(self, token: str) -> dict[str, Any]:
         return USERS.get(token, {"valid": False})
 
+    def list_users_by_role(self, role_code: str) -> list[dict[str, Any]]:
+        if role_code == "super_admin":
+            return [{"id": 3, "username": "admin", "roles": [{"code": "super_admin"}]}]
+        return []
+
     def get_space(self, token: str, space_id: int) -> dict[str, Any]:
         return {
             "id": space_id,
@@ -96,8 +101,12 @@ class FakeDClient:
 class FakeM1Client:
     def __init__(self) -> None:
         self.fail_start = False
+        self.active_bookings_result: list[dict[str, Any]] = []
         self.created: list[dict[str, Any]] = []
         self.released: list[tuple[str, str]] = []
+
+    def active_bookings(self, space_id: int) -> list[dict[str, Any]]:
+        return self.active_bookings_result
 
     def create_restriction(self, payload: dict[str, Any], idempotency_key: str) -> dict[str, Any]:
         if self.fail_start:

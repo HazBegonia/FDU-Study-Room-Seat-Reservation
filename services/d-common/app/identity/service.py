@@ -136,6 +136,16 @@ def get_role(db: Session, role_id: int) -> Role | None:
     return db.scalar(stmt)
 
 
+def list_users_by_role(db: Session, role_code: str) -> list[User]:
+    stmt = (
+        _user_query()
+        .join(UserRole, UserRole.user_id == User.id)
+        .join(Role, Role.id == UserRole.role_id)
+        .where(Role.code == role_code)
+    )
+    return list(db.scalars(stmt).all())
+
+
 def list_users(
     db: Session,
     department_id: int | None,

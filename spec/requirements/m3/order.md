@@ -58,6 +58,7 @@ source: docs/m3/需求草案.md
 - 维修人员开始维修时，写入 M1 `M3_REPAIR` 来源限制。
 - 限制范围为该空间全部座位，`source_ref` 为工单 ID。
 - 写入失败时不得标记 `IN_PROGRESS`。
+- 空间存在未完成的个人预约时，开始维修返回 409 `SPACE_HAS_BOOKINGS`，必须先处理已有预约。
 
 **验收标准**
 
@@ -65,6 +66,7 @@ source: docs/m3/需求草案.md
 - Given M1 返回 503，When 开始维修，Then 状态保持 `ASSIGNED` 并返回 503。
 - Given 重复开始维修，When 使用相同幂等键，Then 只写入一条限制。
 - Given 超级管理员不是被派单的维修人员，When 调用开始维修，Then 返回 403。
+- Given 空间存在未完成的个人预约，When 维修人员开始维修，Then 返回 409 `SPACE_HAS_BOOKINGS` 且不写入限制。
 
 **关联 API**：`POST /api/v1/orders/{id}/start`
 

@@ -12,6 +12,13 @@ class M1Client:
         self.settings = settings or get_settings()
         self._client = httpx.Client(base_url=self.settings.m1_base_url, timeout=5.0)
 
+    def active_bookings(self, space_id: int) -> list[dict[str, Any]]:
+        result = self._request(
+            "GET",
+            f"/internal/v1/spaces/{space_id}/active-bookings",
+        )
+        return list(result) if isinstance(result, list) else []
+
     def create_restriction(self, payload: dict[str, Any], idempotency_key: str) -> dict[str, Any]:
         return self._request(
             "POST",
@@ -23,7 +30,7 @@ class M1Client:
     def release_restriction(self, source: str, source_ref: str) -> None:
         self._request("DELETE", f"/internal/v1/restrictions/{source}/{source_ref}")
 
-    def _request(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
+    def _request(self, method: str, path: str, **kwargs: Any) -> Any:
         headers = {"X-Service-Token": self.settings.m1_service_token}
         headers.update(kwargs.pop("headers", {}))
         try:

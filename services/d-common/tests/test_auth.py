@@ -60,6 +60,22 @@ def test_introspect_rejects_missing_service_token(client):
     assert response.json()["code"] == "SERVICE_UNAUTHORIZED"
 
 
+def test_internal_list_users_by_role(client):
+    response = client.get(
+        "/internal/v1/users",
+        headers={"X-Service-Token": "dev-d-token"},
+        params={"role": "super_admin"},
+    )
+    forbidden = client.get(
+        "/internal/v1/users",
+        params={"role": "super_admin"},
+    )
+
+    assert response.status_code == 200
+    assert [user["username"] for user in response.json()] == ["admin"]
+    assert forbidden.status_code == 401
+
+
 def test_introspect_marks_invalid_token(client):
     response = client.post(
         "/internal/v1/auth/introspect",

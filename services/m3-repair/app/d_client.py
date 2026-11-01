@@ -27,6 +27,21 @@ class DClient:
             raise ApiError(401, "AUTH_REQUIRED", "会话无效或已过期")
         return response.json()
 
+    def list_users_by_role(self, role_code: str) -> list[dict[str, Any]]:
+        try:
+            response = self._client.get(
+                "/internal/v1/users",
+                params={"role": role_code},
+                headers={"X-Service-Token": self.settings.d_service_token},
+            )
+        except httpx.HTTPError as exc:
+            raise ApiError(503, "DEPENDENCY_UNAVAILABLE", "身份服务不可用") from exc
+        if response.status_code >= 500:
+            raise ApiError(503, "DEPENDENCY_UNAVAILABLE", "身份服务不可用")
+        if response.status_code != 200:
+            raise ApiError(502, "UPSTREAM_ERROR", "身份服务返回异常")
+        return list(response.json())
+
     def get_space(self, token: str, space_id: int) -> dict[str, Any]:
         try:
             response = self._client.get(

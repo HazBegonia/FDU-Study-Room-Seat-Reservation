@@ -161,6 +161,14 @@ def start_order(
         raise ApiError(409, "INVALID_STATE", "只有已派单工单可以开始维修")
     if order.assignee_id != user.user_id:
         raise ApiError(403, "FORBIDDEN", "只有被派单的维修人员可以开始维修")
+    bookings = m1_client.active_bookings(order.space_id)
+    if bookings:
+        raise ApiError(
+            409,
+            "SPACE_HAS_BOOKINGS",
+            "该空间存在未完成的个人预约，请先处理",
+            {"booking_ids": [booking["id"] for booking in bookings]},
+        )
     m1_client.create_restriction(
         {
             "source": "M3_REPAIR",
@@ -347,8 +355,18 @@ def process_escalations(
     db: Session,
     at: datetime | None = None,
     notification: NotificationClient | None = None,
+    d_client: DClient | None = None,
 ) -> int:
     now = at or now_utc()
+    admin_ids: list[int] = []
+    if d_client is not None:
+        try:
+            admin_ids = [
+                int(user["id"])
+                for user in d_client.list_users_by_role("super_admin")
+            ]
+        except ApiError:
+            admin_ids = []
     settings = get_settings()
     assign_cutoff = now - timedelta(hours=settings.assign_timeout_hours)
     process_cutoff = now - timedelta(hours=settings.process_timeout_hours)
@@ -371,15 +389,17 @@ def process_escalations(
             continue
         _add_event(db, order, "ESCALATED", None, "超时未处理")
         escalated += 1
-        _notify(
-            notification,
-            f"repair-{order.id}-escalated",
-            order.reporter_id,
-            "REPAIR_UPDATE",
-            order.id,
-            "工单已升级",
-            f"工单 {order.id} 超时未处理，已升级",
-        )
+        recipients = admin_ids or [order.reporter_id]
+        for recipient_id in recipients:
+            _notify(
+                notification,
+                f"repair-{order.id}-escalated-{recipient_id}",
+                recipient_id,
+                "REPAIR_UPDATE",
+                order.id,
+                "工单已升级",
+                f"工单 {order.id} 超时未处理，已升级",
+            )
     db.commit()
     return escalated
 

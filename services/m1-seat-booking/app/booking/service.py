@@ -292,6 +292,21 @@ def space_stats(
     ]
 
 
+def active_bookings(db: Session, space_id: int) -> list[Booking]:
+    now = now_utc()
+    return list(
+        db.scalars(
+            select(Booking)
+            .where(
+                Booking.space_id == space_id,
+                Booking.status.in_(["PENDING_CHECKIN", "CHECKED_IN"]),
+                Booking.end_at > now,
+            )
+            .order_by(Booking.start_at)
+        ).all()
+    )
+
+
 def process_no_shows(
     db: Session,
     client: "NotificationClient | None" = None,

@@ -32,6 +32,7 @@ from app.identity.service import (
     introspect,
     list_roles,
     list_users,
+    list_users_by_role,
     revoke_session,
     set_role_permissions,
     update_user,
@@ -92,6 +93,19 @@ def introspect_token(
     _service: str = Depends(require_service_token),
 ) -> IntrospectResponse:
     return introspect(db, payload.token)
+
+
+@router.get(
+    "/internal/v1/users",
+    response_model=list[UserOut],
+    tags=["internal"],
+)
+def list_users_by_role_endpoint(
+    role: str,
+    db: Session = Depends(get_db),
+    _service: str = Depends(require_service_token),
+) -> list[UserOut]:
+    return [UserOut.from_user(user) for user in list_users_by_role(db, role)]
 
 
 @router.get("/api/v1/users", response_model=UserPage, tags=["users"])
