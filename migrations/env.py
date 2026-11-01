@@ -18,6 +18,8 @@ elif service == "m1":
     from app.booking import models as booking_models  # noqa: F401
 elif service == "m2":
     from app.application import models as application_models  # noqa: F401
+elif service == "m3":
+    from app.order import models as order_models  # noqa: F401
 else:
     raise RuntimeError(f"unknown service for migrations: {service}")
 

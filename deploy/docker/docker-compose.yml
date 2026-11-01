@@ -78,5 +78,28 @@ services:
     ports:
       - "8002:8002"
 
+  m3-repair:
+    build:
+      context: ../..
+      dockerfile: services/m3-repair/Dockerfile
+    container_name: campus-m3-repair
+    environment:
+      M3_DATABASE_URL: mysql+pymysql://m3_user:m3_pass@mysql:3306/campus_m3?charset=utf8mb4
+      M3_D_BASE_URL: http://d-common:8000
+      M3_D_SERVICE_TOKEN: dev-m3-token
+      M3_M1_BASE_URL: http://m1-seat-booking:8001
+      M3_M1_SERVICE_TOKEN: dev-m3-token
+      M3_ASSIGN_TIMEOUT_HOURS: "24"
+      M3_PROCESS_TIMEOUT_HOURS: "48"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      d-common:
+        condition: service_started
+      m1-seat-booking:
+        condition: service_started
+    ports:
+      - "8003:8003"
+
 volumes:
   mysql_data:
