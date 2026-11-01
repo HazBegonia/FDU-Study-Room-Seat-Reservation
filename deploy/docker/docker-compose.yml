@@ -14,16 +14,18 @@ services:
       - mysql_data:/var/lib/mysql
       - ./mysql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-prootpass"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -P 3306 -uroot -prootpass --silent"]
       interval: 5s
       timeout: 3s
       retries: 20
+      start_period: 20s
 
   d-common:
     build:
       context: ../..
       dockerfile: services/d-common/Dockerfile
     container_name: campus-d-common
+    restart: unless-stopped
     environment:
       D_DATABASE_URL: mysql+pymysql://d_user:d_pass@mysql:3306/campus_d?charset=utf8mb4
       D_SERVICE_TOKENS: dev-d-token,dev-m1-token,dev-m2-token,dev-m3-token
@@ -40,6 +42,7 @@ services:
       context: ../..
       dockerfile: services/m1-seat-booking/Dockerfile
     container_name: campus-m1-seat-booking
+    restart: unless-stopped
     environment:
       M1_DATABASE_URL: mysql+pymysql://m1_user:m1_pass@mysql:3306/campus_m1?charset=utf8mb4
       M1_D_BASE_URL: http://d-common:8000
@@ -61,6 +64,7 @@ services:
       context: ../..
       dockerfile: services/m2-room-booking/Dockerfile
     container_name: campus-m2-room-booking
+    restart: unless-stopped
     environment:
       M2_DATABASE_URL: mysql+pymysql://m2_user:m2_pass@mysql:3306/campus_m2?charset=utf8mb4
       M2_D_BASE_URL: http://d-common:8000
@@ -83,6 +87,7 @@ services:
       context: ../..
       dockerfile: services/m3-repair/Dockerfile
     container_name: campus-m3-repair
+    restart: unless-stopped
     environment:
       M3_DATABASE_URL: mysql+pymysql://m3_user:m3_pass@mysql:3306/campus_m3?charset=utf8mb4
       M3_D_BASE_URL: http://d-common:8000
