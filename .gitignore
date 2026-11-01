@@ -13,3 +13,5 @@ htmlcov/
 node_modules/
 dist/
 web/coverage/
+deploy/dev/logs/
+deploy/dev/run/
