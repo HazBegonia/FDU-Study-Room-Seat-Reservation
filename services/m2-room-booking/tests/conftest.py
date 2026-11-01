@@ -6,9 +6,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.audit_client import get_audit_client
 from app.d_client import get_d_client
 from app.m1_client import get_m1_client
 from app.main import app
+from app.notification_client import get_notification_client
 from app.shared.db import Base, get_db
 from app.shared.errors import ApiError
 
@@ -48,6 +50,19 @@ USERS = {
         "department_id": 1,
         "roles": ["operations_admin"],
         "permissions": ["m2.application.read_all"],
+    },
+    "admin-token": {
+        "valid": True,
+        "user_id": 7,
+        "department_id": 1,
+        "roles": ["super_admin"],
+        "permissions": [
+            "m2.application.create",
+            "m2.application.read_self",
+            "m2.application.approve",
+            "m2.application.read_all",
+            "d.role.manage",
+        ],
     },
 }
 
@@ -101,6 +116,24 @@ class FakeM1Client:
         self.released.append((source, source_ref))
 
 
+class FakeNotificationClient:
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+
+    def send(self, payload: dict[str, Any]) -> dict[str, Any]:
+        self.sent.append(payload)
+        return {"id": len(self.sent)}
+
+
+class FakeAuditClient:
+    def __init__(self) -> None:
+        self.events: list[dict[str, Any]] = []
+
+    def send(self, payload: dict[str, Any]) -> dict[str, Any]:
+        self.events.append(payload)
+        return {"id": len(self.events)}
+
+
 @pytest.fixture()
 def fake_d() -> FakeDClient:
     return FakeDClient()
@@ -109,6 +142,16 @@ def fake_d() -> FakeDClient:
 @pytest.fixture()
 def fake_m1() -> FakeM1Client:
     return FakeM1Client()
+
+
+@pytest.fixture()
+def fake_notification() -> FakeNotificationClient:
+    return FakeNotificationClient()
+
+
+@pytest.fixture()
+def fake_audit() -> FakeAuditClient:
+    return FakeAuditClient()
 
 
 @pytest.fixture()
@@ -130,13 +173,15 @@ def db():
 
 
 @pytest.fixture()
-def client(db, fake_d, fake_m1):
+def client(db, fake_d, fake_m1, fake_notification, fake_audit):
     def override_get_db():
         yield db
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_d_client] = lambda: fake_d
     app.dependency_overrides[get_m1_client] = lambda: fake_m1
+    app.dependency_overrides[get_notification_client] = lambda: fake_notification
+    app.dependency_overrides[get_audit_client] = lambda: fake_audit
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

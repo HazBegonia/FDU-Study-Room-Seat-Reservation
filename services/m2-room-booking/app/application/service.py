@@ -3,16 +3,21 @@ from datetime import datetime, timedelta
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.application.events import audit as audit_event
+from app.application.events import notify
 from app.application.models import ApprovalFlow, ApprovalStep, RoomApplication, utcnow
 from app.application.schemas import CreateApplicationRequest, DecisionRequest
+from app.audit_client import AuditClient
 from app.d_client import DClient
 from app.m1_client import M1Client
+from app.notification_client import NotificationClient
 from app.shared.config import get_settings
 from app.shared.deps import UserContext
 from app.shared.errors import ApiError
 from app.shared.time import is_whole_hour, now_utc, to_utc_naive
 
 DEFAULT_FLOW = ["room_admin"]
+ALLOWED_APPROVER_ROLES = {"room_admin"}
 
 
 def _iso(value: datetime) -> str:
@@ -44,6 +49,47 @@ def _flow_for_space(db: Session, space_id: int) -> list[str]:
     return list(flow.steps)
 
 
+def get_approval_flow(db: Session, space_id: int | None = None) -> dict:
+    condition = (
+        ApprovalFlow.space_id.is_(None)
+        if space_id is None
+        else ApprovalFlow.space_id == space_id
+    )
+    flow = db.scalar(select(ApprovalFlow).where(condition))
+    if flow is None:
+        return {"space_id": space_id, "steps": list(DEFAULT_FLOW)}
+    return {"space_id": flow.space_id, "steps": list(flow.steps)}
+
+
+def set_approval_flow(
+    db: Session,
+    space_id: int | None,
+    steps: list[str],
+) -> dict:
+    unknown = set(steps) - ALLOWED_APPROVER_ROLES
+    if unknown:
+        raise ApiError(
+            422,
+            "INVALID_APPROVER_ROLE",
+            "审批角色不合法",
+            {"roles": sorted(unknown)},
+        )
+    condition = (
+        ApprovalFlow.space_id.is_(None)
+        if space_id is None
+        else ApprovalFlow.space_id == space_id
+    )
+    flow = db.scalar(select(ApprovalFlow).where(condition))
+    if flow is None:
+        flow = ApprovalFlow(space_id=space_id, steps=steps)
+        db.add(flow)
+    else:
+        flow.steps = steps
+    db.commit()
+    db.refresh(flow)
+    return {"space_id": flow.space_id, "steps": list(flow.steps)}
+
+
 def _deadline() -> datetime:
     return now_utc() + timedelta(hours=get_settings().approval_timeout_hours)
 
@@ -68,6 +114,7 @@ def create_application(
     d_client: DClient,
     m1_client: M1Client,
     payload: CreateApplicationRequest,
+    audit: AuditClient | None = None,
 ) -> RoomApplication:
     start, end = _validate_interval(payload.start_at, payload.end_at)
     space = d_client.get_space(user.token, payload.space_id)
@@ -102,6 +149,18 @@ def create_application(
         )
     db.commit()
     db.refresh(application)
+    audit_event(
+        audit,
+        actor_type="USER",
+        actor_id=str(user.user_id),
+        action="m2.application.create",
+        application_id=application.id,
+        summary={
+            "space_id": application.space_id,
+            "start_at": application.start_at.isoformat(),
+            "end_at": application.end_at.isoformat(),
+        },
+    )
     return application
 
 
@@ -192,6 +251,8 @@ def approve(
     m1_client: M1Client,
     application_id: int,
     payload: DecisionRequest,
+    notification: NotificationClient | None = None,
+    audit: AuditClient | None = None,
 ) -> RoomApplication:
     application = get_application(db, user, application_id)
     if application.status != "PENDING":
@@ -232,6 +293,25 @@ def approve(
         next_step.deadline_at = _deadline()
     db.commit()
     db.refresh(application)
+
+    if application.status == "APPROVED":
+        notify(
+            notification,
+            event_id=f"m2-{application.id}-approved",
+            recipient_id=application.applicant_id,
+            notification_type="APPLICATION_RESULT",
+            application_id=application.id,
+            title="整教室申请已批准",
+            body=f"空间 {application.space_id} 的申请已批准",
+        )
+    audit_event(
+        audit,
+        actor_type="USER",
+        actor_id=str(user.user_id),
+        action="m2.application.approve",
+        application_id=application.id,
+        summary={"step": step.step_no, "status": application.status},
+    )
     return application
 
 
@@ -240,6 +320,8 @@ def reject(
     user: UserContext,
     application_id: int,
     payload: DecisionRequest,
+    notification: NotificationClient | None = None,
+    audit: AuditClient | None = None,
 ) -> RoomApplication:
     application = get_application(db, user, application_id)
     if application.status != "PENDING":
@@ -253,6 +335,23 @@ def reject(
     application.status = "REJECTED"
     db.commit()
     db.refresh(application)
+    notify(
+        notification,
+        event_id=f"m2-{application.id}-rejected",
+        recipient_id=application.applicant_id,
+        notification_type="APPLICATION_RESULT",
+        application_id=application.id,
+        title="整教室申请已驳回",
+        body=f"空间 {application.space_id} 的申请已被驳回",
+    )
+    audit_event(
+        audit,
+        actor_type="USER",
+        actor_id=str(user.user_id),
+        action="m2.application.reject",
+        application_id=application.id,
+        summary={"step": step.step_no, "status": application.status},
+    )
     return application
 
 
@@ -261,6 +360,8 @@ def cancel(
     user: UserContext,
     m1_client: M1Client,
     application_id: int,
+    notification: NotificationClient | None = None,
+    audit: AuditClient | None = None,
 ) -> RoomApplication:
     application = get_application(db, user, application_id)
     if application.applicant_id != user.user_id and "super_admin" not in user.roles:
@@ -272,12 +373,30 @@ def cancel(
     application.status = "CANCELLED"
     db.commit()
     db.refresh(application)
+    notify(
+        notification,
+        event_id=f"m2-{application.id}-cancelled",
+        recipient_id=application.applicant_id,
+        notification_type="APPLICATION_RESULT",
+        application_id=application.id,
+        title="整教室申请已撤销",
+        body=f"空间 {application.space_id} 的申请已撤销",
+    )
+    audit_event(
+        audit,
+        actor_type="USER",
+        actor_id=str(user.user_id),
+        action="m2.application.cancel",
+        application_id=application.id,
+    )
     return application
 
 
 def process_expired(
     db: Session,
     at: datetime | None = None,
+    notification: NotificationClient | None = None,
+    audit: AuditClient | None = None,
 ) -> int:
     now = at or now_utc()
     applications = db.scalars(
@@ -300,5 +419,22 @@ def process_expired(
         step.decision = "EXPIRED"
         step.decided_at = now
         application.status = "EXPIRED"
+        notify(
+            notification,
+            event_id=f"m2-{application.id}-expired",
+            recipient_id=application.applicant_id,
+            notification_type="APPLICATION_RESULT",
+            application_id=application.id,
+            title="整教室申请已过期",
+            body=f"空间 {application.space_id} 的申请因审批超时已过期",
+        )
+        audit_event(
+            audit,
+            actor_type="SYSTEM",
+            actor_id="m2-job",
+            action="m2.application.expire",
+            application_id=application.id,
+            summary={"step": step.step_no},
+        )
     db.commit()
     return len(applications)

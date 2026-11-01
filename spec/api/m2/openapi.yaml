@@ -12,6 +12,43 @@ tags:
   - name: applications
     description: 申请与审批
 paths:
+  /api/v1/approval-flows:
+    get:
+      tags: [applications]
+      summary: 查询审批流程
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: space_id
+          in: query
+          schema: {type: integer}
+      responses:
+        '200':
+          description: 审批流程
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [applications]
+      summary: 设置审批流程
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApprovalFlowRequest'}
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /api/v1/applications:
     get:
       tags: [applications]
@@ -303,3 +340,20 @@ components:
       type: object
       properties:
         comment: {type: string, maxLength: 500}
+    ApprovalFlow:
+      type: object
+      required: [space_id, steps]
+      properties:
+        space_id: {type: [integer, 'null']}
+        steps:
+          type: array
+          items: {type: string}
+    ApprovalFlowRequest:
+      type: object
+      required: [steps]
+      properties:
+        space_id: {type: [integer, 'null']}
+        steps:
+          type: array
+          minItems: 1
+          items: {type: string}

@@ -48,3 +48,13 @@ class CreateApplicationRequest(BaseModel):
 
 class DecisionRequest(BaseModel):
     comment: str | None = Field(default=None, max_length=500)
+
+
+class ApprovalFlowIn(BaseModel):
+    space_id: int | None = None
+    steps: list[str] = Field(min_length=1)
+
+
+class ApprovalFlowOut(BaseModel):
+    space_id: int | None
+    steps: list[str]

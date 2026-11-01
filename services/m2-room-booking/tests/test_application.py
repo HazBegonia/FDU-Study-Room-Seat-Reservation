@@ -95,6 +95,77 @@ def test_custom_multi_level_flow(client, db):
     assert second.json()["status"] == "APPROVED"
 
 
+def test_approval_notifies_applicant_and_writes_audit(client, fake_notification, fake_audit):
+    application = _create(client)
+
+    client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("room-admin-token"),
+        json={"comment": "通过"},
+    )
+
+    assert fake_notification.sent[0]["type"] == "APPLICATION_RESULT"
+    assert fake_notification.sent[0]["event_id"].endswith("-approved")
+    assert any(
+        event["action"] == "m2.application.approve" for event in fake_audit.events
+    )
+
+
+def test_rejection_notifies_applicant(client, fake_notification):
+    application = _create(client)
+
+    client.post(
+        f"/api/v1/applications/{application['id']}/reject",
+        headers=auth("room-admin-token"),
+        json={"comment": "驳回"},
+    )
+
+    assert fake_notification.sent[0]["event_id"].endswith("-rejected")
+
+
+def test_expired_application_notifies_applicant(client, db, fake_notification, fake_audit):
+    application = _create(client)
+    step = db.scalar(
+        select(ApprovalStep).where(
+            ApprovalStep.application_id == application["id"],
+            ApprovalStep.step_no == 1,
+        )
+    )
+    assert step is not None
+    step.deadline_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=1)
+    db.commit()
+
+    count = process_expired(db, notification=fake_notification, audit=fake_audit)
+
+    assert count == 1
+    assert fake_notification.sent[0]["event_id"].endswith("-expired")
+    assert any(event["action"] == "m2.application.expire" for event in fake_audit.events)
+
+
+def test_admin_can_configure_multi_level_flow(client):
+    response = client.put(
+        "/api/v1/approval-flows",
+        headers=auth("admin-token"),
+        json={"space_id": 1, "steps": ["room_admin", "room_admin"]},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["steps"] == ["room_admin", "room_admin"]
+
+    application = _create(client)
+    assert len(application["steps"]) == 2
+
+
+def test_room_admin_cannot_configure_flow(client):
+    response = client.put(
+        "/api/v1/approval-flows",
+        headers=auth("room-admin-token"),
+        json={"space_id": 1, "steps": ["room_admin"]},
+    )
+
+    assert response.status_code == 403
+
+
 def test_self_approval_is_rejected(client):
     application = _create(client, token="room-admin-token")
 
