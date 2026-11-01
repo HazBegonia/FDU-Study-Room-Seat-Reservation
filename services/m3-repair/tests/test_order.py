@@ -81,6 +81,25 @@ def test_non_assignee_cannot_start(client):
     assert response.status_code == 403
 
 
+def test_admin_cannot_start_or_complete_repair(client):
+    order = _create(client)
+    _assign(client, order["id"])
+
+    admin_start = client.post(
+        f"/api/v1/orders/{order['id']}/start",
+        headers=auth("admin-token"),
+    )
+    assert admin_start.status_code == 403
+
+    client.post(f"/api/v1/orders/{order['id']}/start", headers=auth("staff-token"))
+    admin_complete = client.post(
+        f"/api/v1/orders/{order['id']}/complete",
+        headers=auth("admin-token"),
+        json={},
+    )
+    assert admin_complete.status_code == 403
+
+
 def test_start_failure_keeps_order_assigned(client, fake_m1):
     order = _create(client)
     _assign(client, order["id"])

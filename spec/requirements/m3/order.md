@@ -64,6 +64,7 @@ source: docs/m3/需求草案.md
 - Given `ASSIGNED` 工单，When 维修人员开始维修，Then 状态为 `IN_PROGRESS`，该空间座位不可预约。
 - Given M1 返回 503，When 开始维修，Then 状态保持 `ASSIGNED` 并返回 503。
 - Given 重复开始维修，When 使用相同幂等键，Then 只写入一条限制。
+- Given 超级管理员不是被派单的维修人员，When 调用开始维修，Then 返回 403。
 
 **关联 API**：`POST /api/v1/orders/{id}/start`
 
@@ -94,6 +95,7 @@ source: docs/m3/需求草案.md
 - Given `IN_PROGRESS` 工单，When 维修人员提交完工，Then 状态为 `COMPLETED`。
 - Given 非派单维修人员，When 提交完工，Then 返回 403 `FORBIDDEN`。
 - Given 未开始的工单，When 提交完工，Then 返回 409 `INVALID_STATE`。
+- Given 超级管理员不是被派单的维修人员，When 提交完工，Then 返回 403。
 
 **关联 API**：`POST /api/v1/orders/{id}/complete`
 

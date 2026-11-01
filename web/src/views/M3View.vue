@@ -170,11 +170,11 @@ async function rate(order: Order) {
 }
 
 function canStart(order: Order) {
-  return order.status === 'ASSIGNED' && (order.assignee_id === auth.user?.id || isAdmin.value)
+  return order.status === 'ASSIGNED' && order.assignee_id === auth.user?.id
 }
 
 function canComplete(order: Order) {
-  return order.status === 'IN_PROGRESS' && (order.assignee_id === auth.user?.id || isAdmin.value)
+  return order.status === 'IN_PROGRESS' && order.assignee_id === auth.user?.id
 }
 
 function canAccept(order: Order) {

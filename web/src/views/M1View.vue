@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import { dApi, errorMessage, m1Api } from '../lib/http'
 import { endOfDayIso, formatTime, localDateTime, today, toIso } from '../lib/format'
@@ -32,6 +32,12 @@ interface Booking {
   checked_in_at: string | null
 }
 
+interface CheckinCode {
+  space_id: number
+  code: string
+  valid_date: string
+}
+
 const auth = useAuthStore()
 const spaces = ref<Space[]>([])
 const seats = ref<Seat[]>([])
@@ -40,7 +46,7 @@ const error = ref('')
 const message = ref('')
 const loading = ref(false)
 const checkinCodes = reactive<Record<number, string>>({})
-const checkinCode = ref('')
+const checkinCode = ref<CheckinCode | null>(null)
 
 const form = reactive({
   spaceId: 0,
@@ -66,6 +72,22 @@ const canViewStats = computed(
 const stats = ref<Array<{ space_id: number; bookings: number; violations: number }>>([])
 const statsFrom = ref(today())
 const statsTo = ref(today())
+
+const selectedSpace = computed(() =>
+  spaces.value.find((space) => space.id === form.spaceId),
+)
+
+const codeGroups = computed(() => {
+  const code = checkinCode.value?.code
+  return code ? `${code.slice(0, 3)} ${code.slice(3)}` : ''
+})
+
+watch(
+  () => form.spaceId,
+  () => {
+    checkinCode.value = null
+  },
+)
 
 const statusLabels: Record<string, string> = {
   PENDING_CHECKIN: '待签到',
@@ -171,7 +193,7 @@ async function loadCheckinCode() {
   error.value = ''
   try {
     const response = await m1Api.get(`/api/v1/spaces/${form.spaceId}/checkin-code`)
-    checkinCode.value = response.data.code
+    checkinCode.value = response.data
   } catch (err) {
     error.value = errorMessage(err)
   }
@@ -336,8 +358,18 @@ onMounted(async () => {
             </option>
           </select>
         </label>
-        <button class="secondary" @click="loadCheckinCode">获取签到码</button>
-        <strong v-if="checkinCode">{{ checkinCode }}</strong>
+        <button class="secondary" @click="loadCheckinCode">生成 / 刷新今日签到码</button>
+      </div>
+
+      <div class="checkin-board" :class="{ empty: !checkinCode }">
+        <template v-if="checkinCode">
+          <div class="checkin-space">{{ selectedSpace?.name }}</div>
+          <div class="checkin-digits">{{ codeGroups }}</div>
+          <div class="checkin-meta">
+            {{ checkinCode.valid_date }} 有效 · 请在教室屏幕展示，学生签到需录入此码
+          </div>
+        </template>
+        <div v-else class="checkin-empty">点击上方按钮生成今日签到码</div>
       </div>
     </div>
   </div>

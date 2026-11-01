@@ -159,7 +159,7 @@ def start_order(
     order = _get_order(db, order_id)
     if order.status != "ASSIGNED":
         raise ApiError(409, "INVALID_STATE", "只有已派单工单可以开始维修")
-    if order.assignee_id != user.user_id and "super_admin" not in user.roles:
+    if order.assignee_id != user.user_id:
         raise ApiError(403, "FORBIDDEN", "只有被派单的维修人员可以开始维修")
     m1_client.create_restriction(
         {
@@ -199,7 +199,7 @@ def complete_order(
     order = _get_order(db, order_id)
     if order.status != "IN_PROGRESS":
         raise ApiError(409, "INVALID_STATE", "只有维修中工单可以提交完工")
-    if order.assignee_id != user.user_id and "super_admin" not in user.roles:
+    if order.assignee_id != user.user_id:
         raise ApiError(403, "FORBIDDEN", "只有被派单的维修人员可以提交完工")
     order.status = "COMPLETED"
     order.completed_at = utcnow()
