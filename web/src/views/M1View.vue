@@ -1,0 +1,264 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+
+import { dApi, errorMessage, m1Api } from '../lib/http'
+import { formatTime, localDateTime, today, toIso } from '../lib/format'
+import { useAuthStore } from '../stores/auth'
+
+interface Space {
+  id: number
+  code: string
+  name: string
+  category: string
+  department_id: number | null
+}
+
+interface Seat {
+  id: number
+  space_id: number
+  code: string
+  socket_types: string[]
+  status: string
+  bookable: boolean
+}
+
+interface Booking {
+  id: number
+  seat_id: number
+  space_id: number
+  start_at: string
+  end_at: string
+  status: string
+  checked_in_at: string | null
+}
+
+const auth = useAuthStore()
+const spaces = ref<Space[]>([])
+const seats = ref<Seat[]>([])
+const bookings = ref<Booking[]>([])
+const error = ref('')
+const message = ref('')
+const loading = ref(false)
+const checkinCodes = reactive<Record<number, string>>({})
+const checkinCode = ref('')
+
+const form = reactive({
+  spaceId: 0,
+  date: today(),
+  startHour: 10,
+  endHour: 12,
+  socketType: '',
+})
+
+const canManage = computed(
+  () => auth.roles.has('room_admin') || auth.roles.has('super_admin'),
+)
+
+const statusLabels: Record<string, string> = {
+  PENDING_CHECKIN: '待签到',
+  CHECKED_IN: '已签到',
+  COMPLETED: '已完成',
+  CANCELLED: '已取消',
+  NO_SHOW: '违约',
+}
+
+function params() {
+  return {
+    start_at: toIso(localDateTime(form.date, form.startHour)),
+    end_at: toIso(localDateTime(form.date, form.endHour)),
+    socket_type: form.socketType || undefined,
+  }
+}
+
+async function loadSpaces() {
+  const response = await dApi.get('/api/v1/spaces', { params: { page_size: 100 } })
+  spaces.value = response.data.items
+  if (!form.spaceId && spaces.value.length > 0) {
+    form.spaceId = spaces.value[0].id
+  }
+}
+
+async function searchSeats() {
+  error.value = ''
+  message.value = ''
+  loading.value = true
+  try {
+    const response = await m1Api.get(`/api/v1/spaces/${form.spaceId}/seats`, {
+      params: params(),
+    })
+    seats.value = response.data.items
+  } catch (err) {
+    error.value = errorMessage(err)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadBookings() {
+  try {
+    const response = await m1Api.get('/api/v1/bookings/me', { params: { page_size: 100 } })
+    bookings.value = response.data.items
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+async function book(seat: Seat) {
+  error.value = ''
+  message.value = ''
+  try {
+    await m1Api.post('/api/v1/bookings', { seat_id: seat.id, ...params() })
+    message.value = `已预约座位 ${seat.code}`
+    await Promise.all([searchSeats(), loadBookings()])
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+async function cancelBooking(booking: Booking) {
+  error.value = ''
+  try {
+    await m1Api.post(`/api/v1/bookings/${booking.id}/cancel`)
+    message.value = '预约已取消'
+    await Promise.all([searchSeats(), loadBookings()])
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+async function checkin(booking: Booking) {
+  error.value = ''
+  try {
+    await m1Api.post(`/api/v1/bookings/${booking.id}/check-in`, {
+      code: checkinCodes[booking.id] ?? '',
+    })
+    message.value = '签到成功'
+    await loadBookings()
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+async function loadCheckinCode() {
+  error.value = ''
+  try {
+    const response = await m1Api.get(`/api/v1/spaces/${form.spaceId}/checkin-code`)
+    checkinCode.value = response.data.code
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+onMounted(async () => {
+  try {
+    await Promise.all([loadSpaces(), loadBookings()])
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+})
+</script>
+
+<template>
+  <div>
+    <div class="card">
+      <h2>搜索可预约座位</h2>
+      <div class="row">
+        <label class="field">
+          自习室
+          <select v-model.number="form.spaceId">
+            <option v-for="space in spaces" :key="space.id" :value="space.id">
+              {{ space.name }}（{{ space.code }}）
+            </option>
+          </select>
+        </label>
+        <label class="field">
+          日期
+          <input v-model="form.date" type="date" />
+        </label>
+        <label class="field">
+          开始
+          <select v-model.number="form.startHour">
+            <option v-for="hour in 15" :key="hour" :value="hour + 7">{{ hour + 7 }}:00</option>
+          </select>
+        </label>
+        <label class="field">
+          结束
+          <select v-model.number="form.endHour">
+            <option v-for="hour in 15" :key="hour" :value="hour + 7">{{ hour + 7 }}:00</option>
+          </select>
+        </label>
+        <label class="field">
+          插座
+          <select v-model="form.socketType">
+            <option value="">不限</option>
+            <option value="fixed">固定插座</option>
+            <option value="rail">移动导轨</option>
+          </select>
+        </label>
+        <button :disabled="loading" @click="searchSeats">搜索</button>
+      </div>
+      <p v-if="error" class="error">{{ error }}</p>
+      <p v-if="message" class="success">{{ message }}</p>
+    </div>
+
+    <div class="card">
+      <h2>可预约座位</h2>
+      <p v-if="seats.length === 0" class="hint">还没有搜索结果，选择时间后点击“搜索”。</p>
+      <div class="grid">
+        <div v-for="seat in seats" :key="seat.id" class="seat">
+          <strong>{{ seat.code }}</strong>
+          <span class="hint">{{ seat.socket_types.join(' / ') || '无插座' }}</span>
+          <button @click="book(seat)">预约</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>我的预约</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>座位</th>
+            <th>时间</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="booking in bookings" :key="booking.id">
+            <td>{{ booking.seat_id }}</td>
+            <td>{{ formatTime(booking.start_at) }} - {{ formatTime(booking.end_at) }}</td>
+            <td>
+              <span class="badge" :class="{ success: booking.status === 'CHECKED_IN', warning: booking.status === 'PENDING_CHECKIN', danger: booking.status === 'NO_SHOW' }">
+                {{ statusLabels[booking.status] ?? booking.status }}
+              </span>
+            </td>
+            <td>
+              <div class="actions">
+                <template v-if="booking.status === 'PENDING_CHECKIN'">
+                  <input v-model="checkinCodes[booking.id]" placeholder="签到码" style="width: 6rem" />
+                  <button @click="checkin(booking)">签到</button>
+                  <button class="secondary" @click="cancelBooking(booking)">取消</button>
+                </template>
+                <button v-else-if="booking.status === 'CHECKED_IN'" class="secondary" @click="cancelBooking(booking)">
+                  取消
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="bookings.length === 0">
+            <td colspan="4" class="hint">暂无预约</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="canManage" class="card">
+      <h2>教室签到码</h2>
+      <div class="row">
+        <button class="secondary" @click="loadCheckinCode">获取当前自习室签到码</button>
+        <strong v-if="checkinCode">{{ checkinCode }}</strong>
+      </div>
+    </div>
+  </div>
+</template>

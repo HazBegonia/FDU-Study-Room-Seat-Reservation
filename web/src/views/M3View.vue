@@ -1,0 +1,275 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+
+import { dApi, errorMessage, m3Api } from '../lib/http'
+import { useAuthStore } from '../stores/auth'
+
+interface Space {
+  id: number
+  code: string
+  name: string
+}
+
+interface OrderEvent {
+  event_type: string
+  created_at: string
+}
+
+interface Order {
+  id: number
+  reporter_id: number
+  space_id: number
+  seat_id: number | null
+  description: string
+  status: string
+  priority: string
+  assignee_id: number | null
+  created_at: string
+  events: OrderEvent[]
+  rating: { score: number } | null
+}
+
+const auth = useAuthStore()
+const spaces = ref<Space[]>([])
+const myOrders = ref<Order[]>([])
+const allOrders = ref<Order[]>([])
+const error = ref('')
+const message = ref('')
+
+const form = reactive({
+  spaceId: 0,
+  seatId: null as number | null,
+  description: '',
+  priority: 'NORMAL',
+})
+
+const isStaff = computed(
+  () => auth.roles.has('repair_staff') || auth.roles.has('super_admin'),
+)
+const isAdmin = computed(() => auth.roles.has('super_admin'))
+
+const statusLabels: Record<string, string> = {
+  REPORTED: '待派单',
+  ASSIGNED: '已派单',
+  IN_PROGRESS: '维修中',
+  COMPLETED: '待验收',
+  ACCEPTED: '已验收',
+  RATED: '已评价',
+  CANCELLED: '已取消',
+}
+
+async function loadSpaces() {
+  const response = await dApi.get('/api/v1/spaces', { params: { page_size: 100 } })
+  spaces.value = response.data.items
+  if (!form.spaceId && spaces.value.length > 0) form.spaceId = spaces.value[0].id
+}
+
+async function loadOrders() {
+  const my = await m3Api.get('/api/v1/orders/me', { params: { page_size: 100 } })
+  myOrders.value = my.data.items
+  if (isStaff.value) {
+    const all = await m3Api.get('/api/v1/orders', { params: { page_size: 100 } })
+    allOrders.value = all.data.items
+  }
+}
+
+async function createOrder() {
+  error.value = ''
+  message.value = ''
+  try {
+    await m3Api.post('/api/v1/orders', {
+      space_id: form.spaceId,
+      seat_id: form.seatId,
+      description: form.description,
+      priority: form.priority,
+    })
+    message.value = '工单已提交'
+    form.description = ''
+    await loadOrders()
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+async function act(order: Order, action: string, body: Record<string, unknown> = {}) {
+  error.value = ''
+  try {
+    await m3Api.post(`/api/v1/orders/${order.id}/${action}`, body)
+    message.value = '操作成功'
+    await loadOrders()
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+async function assign(order: Order) {
+  const value = window.prompt('维修人员用户 ID')
+  if (!value) return
+  await act(order, 'assign', { assignee_id: Number(value) })
+}
+
+async function complete(order: Order) {
+  const note = window.prompt('完工说明（可留空）') ?? ''
+  await act(order, 'complete', { note })
+}
+
+async function accept(order: Order) {
+  const comment = window.prompt('验收意见（可留空）') ?? ''
+  await act(order, 'accept', { comment })
+}
+
+async function rate(order: Order) {
+  const value = window.prompt('评分 1-5')
+  if (!value) return
+  await act(order, 'rate', { score: Number(value) })
+}
+
+function canStart(order: Order) {
+  return order.status === 'ASSIGNED' && (order.assignee_id === auth.user?.id || isAdmin.value)
+}
+
+function canComplete(order: Order) {
+  return order.status === 'IN_PROGRESS' && (order.assignee_id === auth.user?.id || isAdmin.value)
+}
+
+function canAccept(order: Order) {
+  return (
+    order.status === 'COMPLETED' &&
+    (order.reporter_id === auth.user?.id || isAdmin.value)
+  )
+}
+
+function canRate(order: Order) {
+  return order.status === 'ACCEPTED' && order.reporter_id === auth.user?.id
+}
+
+function canCancel(order: Order) {
+  if (['ACCEPTED', 'RATED', 'CANCELLED'].includes(order.status)) return false
+  return isAdmin.value || (order.reporter_id === auth.user?.id && order.status === 'REPORTED')
+}
+
+onMounted(async () => {
+  try {
+    await loadSpaces()
+    await loadOrders()
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+})
+</script>
+
+<template>
+  <div>
+    <div class="card">
+      <h2>上报故障</h2>
+      <div class="row">
+        <label class="field">
+          空间
+          <select v-model.number="form.spaceId">
+            <option v-for="space in spaces" :key="space.id" :value="space.id">
+              {{ space.name }}（{{ space.code }}）
+            </option>
+          </select>
+        </label>
+        <label class="field">
+          座位 ID（可选）
+          <input v-model.number="form.seatId" type="number" min="1" />
+        </label>
+        <label class="field" style="flex: 1">
+          故障描述
+          <input v-model="form.description" placeholder="例如：插座无法通电" />
+        </label>
+        <label class="field">
+          优先级
+          <select v-model="form.priority">
+            <option value="LOW">低</option>
+            <option value="NORMAL">普通</option>
+            <option value="HIGH">高</option>
+          </select>
+        </label>
+        <button @click="createOrder">提交工单</button>
+      </div>
+      <p v-if="error" class="error">{{ error }}</p>
+      <p v-if="message" class="success">{{ message }}</p>
+    </div>
+
+    <div class="card">
+      <h2>我的工单</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>描述</th>
+            <th>状态</th>
+            <th>维修人</th>
+            <th>最近事件</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="order in myOrders" :key="order.id">
+            <td>{{ order.id }}</td>
+            <td>{{ order.description }}</td>
+            <td>
+              <span class="badge" :class="{ success: order.status === 'ACCEPTED' || order.status === 'RATED', warning: order.status === 'IN_PROGRESS' }">
+                {{ statusLabels[order.status] ?? order.status }}
+              </span>
+            </td>
+            <td>{{ order.assignee_id ?? '-' }}</td>
+            <td>{{ order.events.at(-1)?.event_type ?? '-' }}</td>
+            <td>
+              <div class="actions">
+                <button v-if="canAccept(order)" @click="accept(order)">验收</button>
+                <button v-if="canRate(order)" class="secondary" @click="rate(order)">评价</button>
+                <button v-if="canCancel(order)" class="danger" @click="act(order, 'cancel')">取消</button>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="myOrders.length === 0">
+            <td colspan="6" class="hint">暂无工单</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="isStaff" class="card">
+      <h2>全部工单</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>上报人</th>
+            <th>描述</th>
+            <th>状态</th>
+            <th>维修人</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="order in allOrders" :key="order.id">
+            <td>{{ order.id }}</td>
+            <td>{{ order.reporter_id }}</td>
+            <td>{{ order.description }}</td>
+            <td>
+              <span class="badge" :class="{ success: order.status === 'ACCEPTED' || order.status === 'RATED', warning: order.status === 'IN_PROGRESS' }">
+                {{ statusLabels[order.status] ?? order.status }}
+              </span>
+            </td>
+            <td>{{ order.assignee_id ?? '-' }}</td>
+            <td>
+              <div class="actions">
+                <button v-if="isAdmin && order.status === 'REPORTED'" @click="assign(order)">派单</button>
+                <button v-if="canStart(order)" @click="act(order, 'start')">开始维修</button>
+                <button v-if="canComplete(order)" class="secondary" @click="complete(order)">提交完工</button>
+                <button v-if="canCancel(order)" class="danger" @click="act(order, 'cancel')">取消</button>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="allOrders.length === 0">
+            <td colspan="6" class="hint">暂无工单</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>

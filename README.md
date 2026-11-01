@@ -62,7 +62,7 @@
 │       ├── alembic.ini
 │       ├── pyproject.toml
 │       └── Dockerfile
-├── web/                         # Vue 前端（待实现）
+├── web/                         # Vue 前端
 │   └── src/
 │       ├── modules/
 │       │   ├── m1/
