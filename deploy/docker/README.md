@@ -1,0 +1,38 @@
+# Docker Compose
+
+一条命令启动 MySQL、D、M1、M2、M3：
+
+```bash
+docker compose -f deploy/docker/docker-compose.yml up -d --build
+```
+
+服务端口：
+
+| 服务 | 端口 |
+|---|---|
+| MySQL | 3306 |
+| D | 8000 |
+| M1 | 8001 |
+| M2 | 8002 |
+| M3 | 8003 |
+
+前端仍单独启动：
+
+```bash
+cd web
+npm run dev
+```
+
+查看日志：
+
+```bash
+docker compose -f deploy/docker/docker-compose.yml logs -f
+```
+
+停止并删除数据卷：
+
+```bash
+docker compose -f deploy/docker/docker-compose.yml down -v
+```
+
+CI 中的 `compose` job 会执行构建、启动、健康检查和 `tests/integration/compose_smoke.py`。
