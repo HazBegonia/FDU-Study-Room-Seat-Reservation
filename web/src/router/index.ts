@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { allowedModules, homePath, type ModuleKey } from '../lib/access'
 import { useAuthStore } from '../stores/auth'
+import DashboardView from '../views/DashboardView.vue'
 import LoginView from '../views/LoginView.vue'
 import M1View from '../views/M1View.vue'
 import M2View from '../views/M2View.vue'
@@ -13,6 +14,7 @@ const router = createRouter({
   routes: [
     { path: '/login', component: LoginView, meta: { public: true } },
     { path: '/', redirect: '/m1' },
+    { path: '/dashboard', component: DashboardView, meta: { module: 'dashboard' } },
     { path: '/m1', component: M1View, meta: { module: 'm1' } },
     { path: '/m2', component: M2View, meta: { module: 'm2' } },
     { path: '/m3', component: M3View, meta: { module: 'm3' } },

@@ -54,12 +54,7 @@ const canManage = computed(
   () => auth.roles.has('room_admin') || auth.roles.has('super_admin'),
 )
 
-const canBook = computed(
-  () =>
-    auth.roles.has('student') ||
-    auth.roles.has('room_admin') ||
-    auth.roles.has('super_admin'),
-)
+const canBook = computed(() => auth.roles.has('student'))
 
 const canViewStats = computed(
   () =>
@@ -186,6 +181,8 @@ onMounted(async () => {
   try {
     if (canBook.value) {
       await Promise.all([loadSpaces(), loadBookings()])
+    } else if (canManage.value) {
+      await loadSpaces()
     }
     if (canViewStats.value) {
       await loadStats()
@@ -331,7 +328,15 @@ onMounted(async () => {
     <div v-if="canManage" class="card">
       <h2>教室签到码</h2>
       <div class="row">
-        <button class="secondary" @click="loadCheckinCode">获取当前自习室签到码</button>
+        <label class="field">
+          自习室
+          <select v-model.number="form.spaceId">
+            <option v-for="space in spaces" :key="space.id" :value="space.id">
+              {{ space.name }}（{{ space.code }}）
+            </option>
+          </select>
+        </label>
+        <button class="secondary" @click="loadCheckinCode">获取签到码</button>
         <strong v-if="checkinCode">{{ checkinCode }}</strong>
       </div>
     </div>

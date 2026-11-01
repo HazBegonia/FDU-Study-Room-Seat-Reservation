@@ -352,6 +352,94 @@ tbody tr:hover {
   font-size: 0.86rem;
 }
 
+/* Dashboard */
+
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--rule-strong);
+  margin: 1.2rem 0 1.6rem;
+  background: var(--panel);
+}
+
+.stat-cell {
+  padding: 1rem 1.1rem;
+  border-right: 1px solid var(--rule);
+  display: grid;
+  gap: 0.35rem;
+}
+
+.stat-cell:last-child {
+  border-right: 0;
+}
+
+.stat-cell span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.stat-cell strong {
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.chart-list {
+  display: grid;
+  gap: 0.62rem;
+  margin-top: 0.6rem;
+}
+
+.chart-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.82rem;
+}
+
+.chart-label {
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.chart-track {
+  height: 12px;
+  background: #dfe6e3;
+  border: 1px solid #d3dcda;
+}
+
+.chart-fill {
+  height: 100%;
+  min-width: 0;
+  background: var(--blue);
+}
+
+.chart-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 860px) {
+  .stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-cell:nth-child(2) {
+    border-right: 0;
+  }
+
+  .stat-cell:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .chart-row {
+    grid-template-columns: 5.5rem minmax(0, 1fr) 2rem;
+  }
+}
+
 /* Seat map */
 
 .grid {
@@ -394,6 +482,12 @@ tbody tr:hover {
 .actions button {
   padding: 0.3rem 0.6rem;
   font-size: 0.8rem;
+}
+
+.assign-select {
+  padding: 0.28rem 0.4rem;
+  font-size: 0.8rem;
+  max-width: 10rem;
 }
 
 .tabs {

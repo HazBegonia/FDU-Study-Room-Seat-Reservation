@@ -11,6 +11,7 @@ const router = useRouter()
 
 const pageTitle = computed(() => {
   const titles: Record<string, string> = {
+    '/dashboard': '运营概览',
     '/m1': '自习座位',
     '/m2': '整教室申请',
     '/m3': '物业报修',
@@ -20,13 +21,25 @@ const pageTitle = computed(() => {
 })
 
 const pageSub = computed(() => {
-  const subs: Record<string, string> = {
-    '/m1': '按时间与插座找到合适座位，预约后按时签到。',
-    '/m2': '提交整教室申请，跟踪每一级审批。',
-    '/m3': '上报故障，跟踪派单、维修与验收。',
-    '/notifications': '预约提醒、审批结果与工单状态。',
+  const isStudent = auth.roles.has('student')
+  if (route.path === '/dashboard') return '预约、审批与工单的运营数据。'
+  if (route.path === '/m1') {
+    return isStudent
+      ? '按时间与插座找到合适座位，预约后按时签到。'
+      : '管理座位与签到，查看预约统计。'
   }
-  return subs[route.path] ?? ''
+  if (route.path === '/m2') {
+    return isStudent
+      ? '提交整教室申请，跟踪每一级审批。'
+      : '审批整教室申请，查看申请进度。'
+  }
+  if (route.path === '/m3') {
+    if (auth.roles.has('repair_staff')) return '接收派单，处理维修并提交完工。'
+    if (isStudent) return '上报故障，跟踪派单、维修与验收。'
+    return '查看工单、派单、维修与验收。'
+  }
+  if (route.path === '/notifications') return '预约提醒、审批结果与工单状态。'
+  return ''
 })
 
 const userLabel = computed(() => {

@@ -47,12 +47,7 @@ const form = reactive({
   expectedPeople: 20,
 })
 
-const canApply = computed(
-  () =>
-    auth.roles.has('student') ||
-    auth.roles.has('room_admin') ||
-    auth.roles.has('super_admin'),
-)
+const canApply = computed(() => auth.roles.has('student'))
 
 const canApprove = computed(
   () => auth.roles.has('room_admin') || auth.roles.has('super_admin'),

@@ -33,6 +33,8 @@ const auth = useAuthStore()
 const spaces = ref<Space[]>([])
 const myOrders = ref<Order[]>([])
 const allOrders = ref<Order[]>([])
+const repairStaff = ref<Array<{ id: number; display_name: string }>>([])
+const assigneeChoices = reactive<Record<number, number>>({})
 const error = ref('')
 const message = ref('')
 
@@ -48,18 +50,21 @@ const isStaff = computed(
 )
 const isAdmin = computed(() => auth.roles.has('super_admin'))
 
-const canReport = computed(
-  () =>
-    auth.roles.has('student') ||
-    auth.roles.has('room_admin') ||
-    auth.roles.has('super_admin'),
-)
+const canReport = computed(() => auth.roles.has('student'))
 
 const canViewAll = computed(
   () =>
     auth.roles.has('repair_staff') ||
     auth.roles.has('operations_admin') ||
     auth.roles.has('super_admin'),
+)
+
+const myAssignments = computed(() =>
+  allOrders.value.filter(
+    (order) =>
+      order.assignee_id === auth.user?.id &&
+      !['ACCEPTED', 'RATED', 'CANCELLED'].includes(order.status),
+  ),
 )
 
 const statusLabels: Record<string, string> = {
@@ -78,6 +83,18 @@ async function loadSpaces() {
   if (!form.spaceId && spaces.value.length > 0) form.spaceId = spaces.value[0].id
 }
 
+async function loadRepairStaff() {
+  const response = await dApi.get('/api/v1/users', { params: { page_size: 100 } })
+  repairStaff.value = response.data.items
+    .filter((user: { roles?: Array<{ code: string }> }) =>
+      user.roles?.some((role) => role.code === 'repair_staff'),
+    )
+    .map((user: { id: number; display_name: string }) => ({
+      id: user.id,
+      display_name: user.display_name,
+    }))
+}
+
 async function loadOrders() {
   if (canReport.value) {
     const my = await m3Api.get('/api/v1/orders/me', { params: { page_size: 100 } })
@@ -86,6 +103,15 @@ async function loadOrders() {
   if (canViewAll.value) {
     const all = await m3Api.get('/api/v1/orders', { params: { page_size: 100 } })
     allOrders.value = all.data.items
+    for (const order of allOrders.value) {
+      if (
+        order.status === 'REPORTED' &&
+        !assigneeChoices[order.id] &&
+        repairStaff.value.length > 0
+      ) {
+        assigneeChoices[order.id] = repairStaff.value[0].id
+      }
+    }
   }
 }
 
@@ -119,9 +145,12 @@ async function act(order: Order, action: string, body: Record<string, unknown> =
 }
 
 async function assign(order: Order) {
-  const value = window.prompt('维修人员用户 ID')
-  if (!value) return
-  await act(order, 'assign', { assignee_id: Number(value) })
+  const assigneeId = assigneeChoices[order.id]
+  if (!assigneeId) {
+    error.value = '没有可派单的维修人员'
+    return
+  }
+  await act(order, 'assign', { assignee_id: assigneeId })
 }
 
 async function complete(order: Order) {
@@ -168,6 +197,9 @@ onMounted(async () => {
   try {
     if (canReport.value) {
       await loadSpaces()
+    }
+    if (isAdmin.value) {
+      await loadRepairStaff()
     }
     await loadOrders()
   } catch (err) {
@@ -253,6 +285,44 @@ onMounted(async () => {
 
     </template>
 
+    <div v-if="auth.roles.has('repair_staff')" class="card">
+      <h2>我的接单</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>上报人</th>
+            <th>描述</th>
+            <th>状态</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="order in myAssignments" :key="order.id">
+            <td>{{ order.id }}</td>
+            <td>{{ order.reporter_id }}</td>
+            <td>{{ order.description }}</td>
+            <td>
+              <span class="badge" :class="{ warning: order.status === 'IN_PROGRESS' }">
+                {{ statusLabels[order.status] ?? order.status }}
+              </span>
+            </td>
+            <td>
+              <div class="actions">
+                <button v-if="canStart(order)" @click="act(order, 'start')">开始维修</button>
+                <button v-if="canComplete(order)" class="secondary" @click="complete(order)">
+                  提交完工
+                </button>
+              </div>
+            </td>
+          </tr>
+          <tr v-if="myAssignments.length === 0">
+            <td colspan="5" class="hint">当前没有派给你的工单</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
     <div v-if="canViewAll" class="card">
       <h2>全部工单</h2>
       <table>
@@ -279,7 +349,14 @@ onMounted(async () => {
             <td>{{ order.assignee_id ?? '-' }}</td>
             <td>
               <div class="actions">
-                <button v-if="isAdmin && order.status === 'REPORTED'" @click="assign(order)">派单</button>
+                <template v-if="isAdmin && order.status === 'REPORTED'">
+                  <select v-model.number="assigneeChoices[order.id]" class="assign-select">
+                    <option v-for="staff in repairStaff" :key="staff.id" :value="staff.id">
+                      {{ staff.display_name }}（{{ staff.id }}）
+                    </option>
+                  </select>
+                  <button @click="assign(order)">派单</button>
+                </template>
                 <button v-if="canStart(order)" @click="act(order, 'start')">开始维修</button>
                 <button v-if="canComplete(order)" class="secondary" @click="complete(order)">提交完工</button>
                 <button v-if="canCancel(order)" class="danger" @click="act(order, 'cancel')">取消</button>
