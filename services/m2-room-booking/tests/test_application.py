@@ -142,6 +142,24 @@ def test_expired_application_notifies_applicant(client, db, fake_notification, f
     assert any(event["action"] == "m2.application.expire" for event in fake_audit.events)
 
 
+def test_room_admin_scope_limits_approvals(client):
+    application = _create(client, space_id=2)
+
+    response = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("room-admin-token"),
+        json={},
+    )
+    pending = client.get(
+        "/api/v1/applications/pending",
+        headers=auth("room-admin-token"),
+    )
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "FORBIDDEN"
+    assert pending.json()["total"] == 0
+
+
 def test_admin_can_configure_multi_level_flow(client):
     response = client.put(
         "/api/v1/approval-flows",

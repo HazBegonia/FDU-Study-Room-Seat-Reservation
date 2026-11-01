@@ -14,6 +14,7 @@ class UserContext:
     department_id: int | None
     roles: set[str]
     permissions: set[str]
+    scopes: tuple[tuple[str, int | None], ...] = ()
 
 
 def extract_bearer(authorization: str | None) -> str | None:
@@ -39,6 +40,10 @@ def get_current_user(
         department_id=data.get("department_id"),
         roles=set(data.get("roles", [])),
         permissions=set(data.get("permissions", [])),
+        scopes=tuple(
+            (item.get("scope_type", ""), item.get("scope_id"))
+            for item in data.get("scopes", [])
+        ),
     )
 
 

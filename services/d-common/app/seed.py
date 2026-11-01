@@ -101,8 +101,10 @@ def seed(db: Session) -> None:
         ("student1", "测试学生", department, "student"),
         ("repair1", "维修人员", department, "repair_staff"),
     ]
+    user_map: dict[str, User] = {}
     for username, display_name, dept, role_code in users:
         user = _get_or_create_user(db, username, display_name, dept)
+        user_map[username] = user
         _ensure_user_role(db, user, roles[role_code])
 
     lib = _get_or_create_space(
@@ -125,6 +127,16 @@ def seed(db: Session) -> None:
 
     for space in (lib, cs):
         _ensure_open_rules(db, space)
+
+    room_admin_link = db.scalar(
+        select(UserRole).where(
+            UserRole.user_id == user_map["roomadmin1"].id,
+            UserRole.role_id == roles["room_admin"].id,
+        )
+    )
+    if room_admin_link is not None:
+        room_admin_link.scope_type = "space"
+        room_admin_link.scope_id = lib.id
 
     db.commit()
 

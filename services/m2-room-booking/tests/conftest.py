@@ -36,6 +36,7 @@ USERS = {
         "department_id": 1,
         "roles": ["room_admin"],
         "permissions": ROOM_ADMIN_PERMISSIONS,
+        "scopes": [{"scope_type": "space", "scope_id": 1}],
     },
     "other-token": {
         "valid": True,
@@ -63,6 +64,7 @@ USERS = {
             "m2.application.read_all",
             "d.role.manage",
         ],
+        "scopes": [{"scope_type": "global", "scope_id": None}],
     },
 }
 
@@ -72,11 +74,11 @@ class FakeDClient:
         return USERS.get(token, {"valid": False})
 
     def get_space(self, token: str, space_id: int) -> dict[str, Any]:
-        if space_id == 1:
+        if space_id in (1, 2):
             return {
-                "id": 1,
-                "code": "LIB-3F-01",
-                "name": "图书馆三楼",
+                "id": space_id,
+                "code": f"SPACE-{space_id}",
+                "name": f"空间 {space_id}",
                 "department_id": None,
                 "category": "public",
                 "status": "ENABLED",
