@@ -223,6 +223,27 @@ def test_pending_list_only_for_approvers(client):
     assert student.status_code == 403
 
 
+def test_operations_admin_can_list_all_applications(client):
+    _create(client)
+
+    response = client.get(
+        "/api/v1/applications",
+        headers=auth("ops-token"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+
+
+def test_student_cannot_list_all_applications(client):
+    response = client.get(
+        "/api/v1/applications",
+        headers=auth("student-token"),
+    )
+
+    assert response.status_code == 403
+
+
 def test_other_user_cannot_view_application(client):
     application = _create(client)
 

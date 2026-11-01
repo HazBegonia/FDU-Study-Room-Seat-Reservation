@@ -42,6 +42,13 @@ USERS = {
         "roles": ["student"],
         "permissions": STUDENT_PERMISSIONS,
     },
+    "ops-token": {
+        "valid": True,
+        "user_id": 6,
+        "department_id": 1,
+        "roles": ["operations_admin"],
+        "permissions": ["m2.application.read_all"],
+    },
 }
 
 

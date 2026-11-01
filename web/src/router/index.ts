@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { allowedModules, homePath, type ModuleKey } from '../lib/access'
+import { useAuthStore } from '../stores/auth'
 import LoginView from '../views/LoginView.vue'
 import M1View from '../views/M1View.vue'
 import M2View from '../views/M2View.vue'
@@ -11,16 +13,35 @@ const router = createRouter({
   routes: [
     { path: '/login', component: LoginView, meta: { public: true } },
     { path: '/', redirect: '/m1' },
-    { path: '/m1', component: M1View },
-    { path: '/m2', component: M2View },
-    { path: '/m3', component: M3View },
-    { path: '/notifications', component: NotificationsView },
+    { path: '/m1', component: M1View, meta: { module: 'm1' } },
+    { path: '/m2', component: M2View, meta: { module: 'm2' } },
+    { path: '/m3', component: M3View, meta: { module: 'm3' } },
+    {
+      path: '/notifications',
+      component: NotificationsView,
+      meta: { module: 'notifications' },
+    },
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   if (to.meta.public) return true
   if (!localStorage.getItem('campus_token')) return '/login'
+
+  const auth = useAuthStore()
+  if (!auth.user) {
+    try {
+      await auth.fetchMe()
+    } catch {
+      auth.logout()
+      return '/login'
+    }
+  }
+
+  const moduleKey = to.meta.module as ModuleKey | undefined
+  if (moduleKey && !allowedModules(auth.roles).includes(moduleKey)) {
+    return homePath(auth.roles)
+  }
   return true
 })
 

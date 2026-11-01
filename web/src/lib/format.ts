@@ -14,3 +14,9 @@ export function localDateTime(date: string, hour: number): string {
 export function today(): string {
   return new Date().toISOString().slice(0, 10)
 }
+
+export function endOfDayIso(date: string): string {
+  const value = new Date(`${date}T00:00:00+08:00`)
+  value.setDate(value.getDate() + 1)
+  return value.toISOString()
+}

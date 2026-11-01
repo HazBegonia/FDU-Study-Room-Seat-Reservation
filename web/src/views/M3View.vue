@@ -48,6 +48,20 @@ const isStaff = computed(
 )
 const isAdmin = computed(() => auth.roles.has('super_admin'))
 
+const canReport = computed(
+  () =>
+    auth.roles.has('student') ||
+    auth.roles.has('room_admin') ||
+    auth.roles.has('super_admin'),
+)
+
+const canViewAll = computed(
+  () =>
+    auth.roles.has('repair_staff') ||
+    auth.roles.has('operations_admin') ||
+    auth.roles.has('super_admin'),
+)
+
 const statusLabels: Record<string, string> = {
   REPORTED: '待派单',
   ASSIGNED: '已派单',
@@ -65,9 +79,11 @@ async function loadSpaces() {
 }
 
 async function loadOrders() {
-  const my = await m3Api.get('/api/v1/orders/me', { params: { page_size: 100 } })
-  myOrders.value = my.data.items
-  if (isStaff.value) {
+  if (canReport.value) {
+    const my = await m3Api.get('/api/v1/orders/me', { params: { page_size: 100 } })
+    myOrders.value = my.data.items
+  }
+  if (canViewAll.value) {
     const all = await m3Api.get('/api/v1/orders', { params: { page_size: 100 } })
     allOrders.value = all.data.items
   }
@@ -150,7 +166,9 @@ function canCancel(order: Order) {
 
 onMounted(async () => {
   try {
-    await loadSpaces()
+    if (canReport.value) {
+      await loadSpaces()
+    }
     await loadOrders()
   } catch (err) {
     error.value = errorMessage(err)
@@ -160,6 +178,7 @@ onMounted(async () => {
 
 <template>
   <div>
+    <template v-if="canReport">
     <div class="card">
       <h2>上报故障</h2>
       <div class="row">
@@ -232,7 +251,9 @@ onMounted(async () => {
       </table>
     </div>
 
-    <div v-if="isStaff" class="card">
+    </template>
+
+    <div v-if="canViewAll" class="card">
       <h2>全部工单</h2>
       <table>
         <thead>

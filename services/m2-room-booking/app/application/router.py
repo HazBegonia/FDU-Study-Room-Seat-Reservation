@@ -12,6 +12,7 @@ from app.application.service import (
     cancel,
     create_application,
     get_application,
+    list_all_applications,
     list_my_applications,
     list_pending,
     reject,
@@ -55,6 +56,27 @@ def list_my_applications_endpoint(
     db: Session = Depends(get_db),
 ) -> ApplicationPage:
     items, total = list_my_applications(db, user, status, page, page_size)
+    return ApplicationPage(
+        items=[ApplicationOut.model_validate(item) for item in items],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.get(
+    "/api/v1/applications",
+    response_model=ApplicationPage,
+    tags=["applications"],
+)
+def list_all_applications_endpoint(
+    status: str | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    _user: UserContext = Depends(require_permission("m2.application.read_all")),
+    db: Session = Depends(get_db),
+) -> ApplicationPage:
+    items, total = list_all_applications(db, status, page, page_size)
     return ApplicationPage(
         items=[ApplicationOut.model_validate(item) for item in items],
         page=page,

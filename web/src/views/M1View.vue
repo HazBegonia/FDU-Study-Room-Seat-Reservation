@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import { dApi, errorMessage, m1Api } from '../lib/http'
-import { formatTime, localDateTime, today, toIso } from '../lib/format'
+import { endOfDayIso, formatTime, localDateTime, today, toIso } from '../lib/format'
 import { useAuthStore } from '../stores/auth'
 
 interface Space {
@@ -53,6 +53,24 @@ const form = reactive({
 const canManage = computed(
   () => auth.roles.has('room_admin') || auth.roles.has('super_admin'),
 )
+
+const canBook = computed(
+  () =>
+    auth.roles.has('student') ||
+    auth.roles.has('room_admin') ||
+    auth.roles.has('super_admin'),
+)
+
+const canViewStats = computed(
+  () =>
+    auth.roles.has('room_admin') ||
+    auth.roles.has('operations_admin') ||
+    auth.roles.has('super_admin'),
+)
+
+const stats = ref<Array<{ space_id: number; bookings: number; violations: number }>>([])
+const statsFrom = ref(today())
+const statsTo = ref(today())
 
 const statusLabels: Record<string, string> = {
   PENDING_CHECKIN: '待签到',
@@ -139,6 +157,21 @@ async function checkin(booking: Booking) {
   }
 }
 
+async function loadStats() {
+  error.value = ''
+  try {
+    const response = await m1Api.get('/api/v1/admin/stats', {
+      params: {
+        from: toIso(localDateTime(statsFrom.value, 0)),
+        to: endOfDayIso(statsTo.value),
+      },
+    })
+    stats.value = response.data.spaces
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
 async function loadCheckinCode() {
   error.value = ''
   try {
@@ -151,7 +184,12 @@ async function loadCheckinCode() {
 
 onMounted(async () => {
   try {
-    await Promise.all([loadSpaces(), loadBookings()])
+    if (canBook.value) {
+      await Promise.all([loadSpaces(), loadBookings()])
+    }
+    if (canViewStats.value) {
+      await loadStats()
+    }
   } catch (err) {
     error.value = errorMessage(err)
   }
@@ -160,6 +198,7 @@ onMounted(async () => {
 
 <template>
   <div>
+    <template v-if="canBook">
     <div class="card">
       <h2>搜索可预约座位</h2>
       <div class="row">
@@ -248,6 +287,42 @@ onMounted(async () => {
           </tr>
           <tr v-if="bookings.length === 0">
             <td colspan="4" class="hint">暂无预约</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    </template>
+
+    <div v-if="canViewStats" class="card">
+      <h2>预约统计</h2>
+      <div class="row">
+        <label class="field">
+          开始日期
+          <input v-model="statsFrom" type="date" />
+        </label>
+        <label class="field">
+          结束日期
+          <input v-model="statsTo" type="date" />
+        </label>
+        <button class="secondary" @click="loadStats">查询</button>
+      </div>
+      <table style="margin-top: 1rem">
+        <thead>
+          <tr>
+            <th>空间</th>
+            <th>预约数</th>
+            <th>违约数</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in stats" :key="item.space_id">
+            <td>{{ item.space_id }}</td>
+            <td>{{ item.bookings }}</td>
+            <td>{{ item.violations }}</td>
+          </tr>
+          <tr v-if="stats.length === 0">
+            <td colspan="3" class="hint">该时段暂无数据</td>
           </tr>
         </tbody>
       </table>

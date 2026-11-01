@@ -34,6 +34,7 @@ const auth = useAuthStore()
 const spaces = ref<Space[]>([])
 const applications = ref<Application[]>([])
 const pending = ref<Application[]>([])
+const allApplications = ref<Application[]>([])
 const error = ref('')
 const message = ref('')
 
@@ -46,8 +47,19 @@ const form = reactive({
   expectedPeople: 20,
 })
 
+const canApply = computed(
+  () =>
+    auth.roles.has('student') ||
+    auth.roles.has('room_admin') ||
+    auth.roles.has('super_admin'),
+)
+
 const canApprove = computed(
   () => auth.roles.has('room_admin') || auth.roles.has('super_admin'),
+)
+
+const canViewAll = computed(
+  () => auth.roles.has('operations_admin') || auth.roles.has('super_admin'),
 )
 
 const statusLabels: Record<string, string> = {
@@ -72,13 +84,21 @@ async function loadSpaces() {
 }
 
 async function loadApplications() {
-  const response = await m2Api.get('/api/v1/applications/me', { params: { page_size: 100 } })
-  applications.value = response.data.items
+  if (canApply.value) {
+    const response = await m2Api.get('/api/v1/applications/me', { params: { page_size: 100 } })
+    applications.value = response.data.items
+  }
   if (canApprove.value) {
     const pendingResponse = await m2Api.get('/api/v1/applications/pending', {
       params: { page_size: 100 },
     })
     pending.value = pendingResponse.data.items
+  }
+  if (canViewAll.value) {
+    const allResponse = await m2Api.get('/api/v1/applications', {
+      params: { page_size: 100 },
+    })
+    allApplications.value = allResponse.data.items
   }
 }
 
@@ -124,7 +144,9 @@ async function cancel(application: Application) {
 
 onMounted(async () => {
   try {
-    await loadSpaces()
+    if (canApply.value) {
+      await loadSpaces()
+    }
     await loadApplications()
   } catch (err) {
     error.value = errorMessage(err)
@@ -134,6 +156,7 @@ onMounted(async () => {
 
 <template>
   <div>
+    <template v-if="canApply">
     <div class="card">
       <h2>提交整教室申请</h2>
       <div class="row">
@@ -215,6 +238,47 @@ onMounted(async () => {
           </tr>
           <tr v-if="applications.length === 0">
             <td colspan="6" class="hint">暂无申请</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    </template>
+
+    <div v-if="canViewAll" class="card">
+      <h2>全部申请</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>申请人</th>
+            <th>空间</th>
+            <th>时间</th>
+            <th>用途</th>
+            <th>状态</th>
+            <th>审批进度</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="application in allApplications" :key="application.id">
+            <td>{{ application.id }}</td>
+            <td>{{ application.applicant_id }}</td>
+            <td>{{ application.space_id }}</td>
+            <td>{{ formatTime(application.start_at) }} - {{ formatTime(application.end_at) }}</td>
+            <td>{{ application.purpose }}</td>
+            <td>
+              <span class="badge" :class="{ success: application.status === 'APPROVED', danger: application.status === 'REJECTED' }">
+                {{ statusLabels[application.status] ?? application.status }}
+              </span>
+            </td>
+            <td>
+              <span v-for="step in application.steps" :key="step.step_no" class="badge" style="margin-right: 0.3rem">
+                {{ step.step_no }}. {{ step.approver_role }} / {{ step.decision }}
+              </span>
+            </td>
+          </tr>
+          <tr v-if="allApplications.length === 0">
+            <td colspan="7" class="hint">暂无申请</td>
           </tr>
         </tbody>
       </table>

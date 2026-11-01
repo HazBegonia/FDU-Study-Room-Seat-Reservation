@@ -137,6 +137,24 @@ def list_my_applications(
     return list(items), total
 
 
+def list_all_applications(
+    db: Session,
+    status: str | None,
+    page: int,
+    page_size: int,
+) -> tuple[list[RoomApplication], int]:
+    stmt = _app_query()
+    if status is not None:
+        stmt = stmt.where(RoomApplication.status == status)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    items = db.scalars(
+        stmt.order_by(RoomApplication.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return list(items), total
+
+
 def list_pending(
     db: Session,
     user: UserContext,

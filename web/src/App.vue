@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { allowedModules, MODULES } from './lib/access'
 import { useAuthStore } from './stores/auth'
 
 const auth = useAuthStore()
@@ -35,6 +36,10 @@ const userLabel = computed(() => {
   return role ? `${user.display_name} · ${role}` : user.display_name
 })
 
+const navModules = computed(() =>
+  allowedModules(auth.roles).map((key) => MODULES[key]),
+)
+
 onMounted(async () => {
   if (auth.token && !auth.user) {
     try {
@@ -63,10 +68,9 @@ function logout() {
         </div>
       </div>
       <nav class="rail-nav">
-        <RouterLink to="/m1">自习座位</RouterLink>
-        <RouterLink to="/m2">整教室申请</RouterLink>
-        <RouterLink to="/m3">物业报修</RouterLink>
-        <RouterLink to="/notifications">通知</RouterLink>
+        <RouterLink v-for="item in navModules" :key="item.key" :to="item.path">
+          {{ item.label }}
+        </RouterLink>
       </nav>
       <div class="rail-foot">2026 秋 · 资源服务台</div>
     </aside>
