@@ -206,6 +206,47 @@ def test_restriction_writeback_is_idempotent(stack: Stack):
     assert availability(stack, 1, start, end)["available"] is True
 
 
+def test_history_rebook_and_seat_stats(stack: Stack):
+    student = login(stack, "student1")
+    room_admin = login(stack, "roomadmin1")
+    start, end = future_slot(days=9, hour=10)
+
+    created = httpx.post(
+        f"{stack.m1_url}/api/v1/bookings",
+        headers=auth(student),
+        json={"seat_id": 1, "start_at": start, "end_at": end},
+        timeout=10,
+    )
+    assert created.status_code == 201, created.text
+
+    history = httpx.get(
+        f"{stack.m1_url}/api/v1/bookings/me",
+        headers=auth(student),
+        timeout=10,
+    )
+    assert history.status_code == 200
+    assert history.json()["total"] == 1
+
+    next_start, next_end = future_slot(days=10, hour=10)
+    rebooked = httpx.post(
+        f"{stack.m1_url}/api/v1/bookings",
+        headers=auth(student),
+        json={"seat_id": 1, "start_at": next_start, "end_at": next_end},
+        timeout=10,
+    )
+    assert rebooked.status_code == 201, rebooked.text
+
+    stats = httpx.get(
+        f"{stack.m1_url}/api/v1/admin/seat-stats",
+        headers=auth(room_admin),
+        params={"from": start, "to": end},
+        timeout=10,
+    )
+    assert stats.status_code == 200, stats.text
+    seats = {item["seat_id"]: item for item in stats.json()["seats"]}
+    assert seats[1]["bookings"] == 1
+
+
 def test_cross_service_permissions(stack: Stack):
     student = login(stack, "student1")
     operations = login(stack, "ops1")

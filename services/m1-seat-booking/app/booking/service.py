@@ -292,6 +292,45 @@ def space_stats(
     ]
 
 
+def seat_stats(
+    db: Session,
+    start_at: datetime,
+    end_at: datetime,
+) -> list[dict[str, int]]:
+    start = to_utc_naive(start_at)
+    end = to_utc_naive(end_at)
+    booking_rows = db.execute(
+        select(Booking.seat_id, Booking.space_id, func.count(Booking.id))
+        .where(
+            Booking.start_at >= start,
+            Booking.start_at < end,
+            Booking.status != "CANCELLED",
+        )
+        .group_by(Booking.seat_id, Booking.space_id)
+    ).all()
+    violation_rows = db.execute(
+        select(Booking.seat_id, Booking.space_id, func.count(Violation.id))
+        .join(Booking, Violation.booking_id == Booking.id)
+        .where(Booking.start_at >= start, Booking.start_at < end)
+        .group_by(Booking.seat_id, Booking.space_id)
+    ).all()
+    bookings = {
+        (seat_id, space_id): count for seat_id, space_id, count in booking_rows
+    }
+    violations = {
+        (seat_id, space_id): count for seat_id, space_id, count in violation_rows
+    }
+    return [
+        {
+            "seat_id": seat_id,
+            "space_id": space_id,
+            "bookings": bookings.get((seat_id, space_id), 0),
+            "violations": violations.get((seat_id, space_id), 0),
+        }
+        for seat_id, space_id in sorted(set(bookings) | set(violations))
+    ]
+
+
 def active_bookings(db: Session, space_id: int) -> list[Booking]:
     now = now_utc()
     return list(

@@ -89,6 +89,19 @@ class StatsOut(BaseModel):
     spaces: list[SpaceStats]
 
 
+class SeatStats(BaseModel):
+    seat_id: int
+    space_id: int
+    bookings: int
+    violations: int
+
+
+class SeatStatsOut(BaseModel):
+    from_at: UTCDateTime
+    to_at: UTCDateTime
+    seats: list[SeatStats]
+
+
 class RestrictionRequest(BaseModel):
     source: Literal["M2_ROOM", "M3_REPAIR"]
     source_ref: str = Field(min_length=1, max_length=64)

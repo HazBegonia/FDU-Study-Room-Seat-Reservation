@@ -18,6 +18,8 @@ from app.booking.schemas import (
     SeatOut,
     SeatPage,
     SeatStateOut,
+    SeatStats,
+    SeatStatsOut,
     SpacePage,
     SpaceStats,
     StatsOut,
@@ -35,6 +37,7 @@ from app.booking.service import (
     list_spaces,
     release_restriction,
     seat_state,
+    seat_stats,
     space_availability,
     space_stats,
 )
@@ -216,6 +219,25 @@ def stats_endpoint(
         from_at=from_at,
         to_at=to_at,
         spaces=[SpaceStats(**row) for row in rows],
+    )
+
+
+@router.get(
+    "/api/v1/admin/seat-stats",
+    response_model=SeatStatsOut,
+    tags=["admin"],
+)
+def seat_stats_endpoint(
+    from_at: datetime = Query(..., alias="from"),
+    to_at: datetime = Query(..., alias="to"),
+    _user: UserContext = Depends(require_permission("m1.stats.read")),
+    db: Session = Depends(get_db),
+) -> SeatStatsOut:
+    rows = seat_stats(db, from_at, to_at)
+    return SeatStatsOut(
+        from_at=from_at,
+        to_at=to_at,
+        seats=[SeatStats(**row) for row in rows],
     )
 
 

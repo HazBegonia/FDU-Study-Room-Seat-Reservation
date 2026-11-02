@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { localDateTime, toIso, today } from '../src/lib/format'
+import { localDateTime, socketLabel, toIso, today } from '../src/lib/format'
 
 describe('format helpers', () => {
   it('builds a business-time string', () => {
@@ -13,5 +13,10 @@ describe('format helpers', () => {
 
   it('returns a date string', () => {
     expect(today()).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('translates socket types', () => {
+    expect(socketLabel('fixed')).toBe('固定插座')
+    expect(socketLabel('rail')).toBe('移动导轨')
   })
 })

@@ -20,3 +20,18 @@ export function endOfDayIso(date: string): string {
   value.setDate(value.getDate() + 1)
   return value.toISOString()
 }
+
+export function socketLabel(type: string): string {
+  const labels: Record<string, string> = {
+    fixed: '固定插座',
+    rail: '移动导轨',
+  }
+  return labels[type] ?? type
+}
+
+export function localDateInput(value: Date): string {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}

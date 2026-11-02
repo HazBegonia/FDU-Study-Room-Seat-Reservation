@@ -15,7 +15,8 @@
 | POST | `/api/v1/bookings/{booking_id}/check-in` | 本人 | 签到 |
 | POST | `/api/v1/bookings/{booking_id}/cancel` | 本人 | 取消预约 |
 | GET | `/api/v1/spaces/{space_id}/checkin-code` | `m1.checkin.scan` | 当日签到码 |
-| GET | `/api/v1/admin/stats` | `m1.stats.read` | 预约统计 |
+| GET | `/api/v1/admin/stats` | `m1.stats.read` | 空间预约统计 |
+| GET | `/api/v1/admin/seat-stats` | `m1.stats.read` | 座位预约统计 |
 
 ### 创建预约
 

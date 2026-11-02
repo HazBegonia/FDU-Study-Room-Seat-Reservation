@@ -2,7 +2,15 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import { dApi, errorMessage, m1Api } from '../lib/http'
-import { endOfDayIso, formatTime, localDateTime, today, toIso } from '../lib/format'
+import {
+  endOfDayIso,
+  formatTime,
+  localDateInput,
+  localDateTime,
+  socketLabel,
+  today,
+  toIso,
+} from '../lib/format'
 import { useAuthStore } from '../stores/auth'
 
 interface Space {
@@ -70,6 +78,9 @@ const canViewStats = computed(
 )
 
 const stats = ref<Array<{ space_id: number; bookings: number; violations: number }>>([])
+const seatStats = ref<
+  Array<{ seat_id: number; space_id: number; bookings: number; violations: number }>
+>([])
 const statsFrom = ref(today())
 const statsTo = ref(today())
 
@@ -176,14 +187,42 @@ async function checkin(booking: Booking) {
 
 async function loadStats() {
   error.value = ''
+  const params = {
+    from: toIso(localDateTime(statsFrom.value, 0)),
+    to: endOfDayIso(statsTo.value),
+  }
   try {
-    const response = await m1Api.get('/api/v1/admin/stats', {
-      params: {
-        from: toIso(localDateTime(statsFrom.value, 0)),
-        to: endOfDayIso(statsTo.value),
-      },
+    const [spaceResponse, seatResponse] = await Promise.all([
+      m1Api.get('/api/v1/admin/stats', { params }),
+      m1Api.get('/api/v1/admin/seat-stats', { params }),
+    ])
+    stats.value = spaceResponse.data.spaces
+    seatStats.value = seatResponse.data.seats
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+async function rebook(booking: Booking) {
+  error.value = ''
+  message.value = ''
+  const start = new Date(booking.start_at)
+  const end = new Date(booking.end_at)
+  const duration = Math.max(1, Math.round((end.getTime() - start.getTime()) / 3_600_000))
+  const target = new Date()
+  target.setDate(target.getDate() + 1)
+  form.spaceId = booking.space_id
+  form.date = localDateInput(target)
+  form.startHour = start.getHours()
+  form.endHour = Math.min(23, start.getHours() + duration)
+  try {
+    await m1Api.post('/api/v1/bookings', {
+      seat_id: booking.seat_id,
+      start_at: toIso(localDateTime(form.date, form.startHour)),
+      end_at: toIso(localDateTime(form.date, form.endHour)),
     })
-    stats.value = response.data.spaces
+    message.value = '已按明天同一时段再次预约'
+    await Promise.all([loadBookings(), searchSeats()])
   } catch (err) {
     error.value = errorMessage(err)
   }
@@ -265,7 +304,9 @@ onMounted(async () => {
       <div class="grid">
         <div v-for="seat in seats" :key="seat.id" class="seat">
           <strong>{{ seat.code }}</strong>
-          <span class="hint">{{ seat.socket_types.join(' / ') || '无插座' }}</span>
+          <span class="hint">
+            {{ seat.socket_types.map(socketLabel).join(' / ') || '无插座' }}
+          </span>
           <button @click="book(seat)">预约</button>
         </div>
       </div>
@@ -300,6 +341,13 @@ onMounted(async () => {
                 </template>
                 <button v-else-if="booking.status === 'CHECKED_IN'" class="secondary" @click="cancelBooking(booking)">
                   取消
+                </button>
+                <button
+                  v-if="['COMPLETED', 'CANCELLED', 'NO_SHOW'].includes(booking.status)"
+                  class="secondary"
+                  @click="rebook(booking)"
+                >
+                  再次预约
                 </button>
               </div>
             </td>
@@ -342,6 +390,29 @@ onMounted(async () => {
           </tr>
           <tr v-if="stats.length === 0">
             <td colspan="3" class="hint">该时段暂无数据</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>座位预约统计</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>座位</th>
+            <th>空间</th>
+            <th>预约数</th>
+            <th>违约数</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in seatStats" :key="item.seat_id">
+            <td>{{ item.seat_id }}</td>
+            <td>{{ item.space_id }}</td>
+            <td>{{ item.bookings }}</td>
+            <td>{{ item.violations }}</td>
+          </tr>
+          <tr v-if="seatStats.length === 0">
+            <td colspan="4" class="hint">该时段暂无数据</td>
           </tr>
         </tbody>
       </table>
