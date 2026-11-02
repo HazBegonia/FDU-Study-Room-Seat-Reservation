@@ -26,11 +26,14 @@ New-Item -ItemType Directory -Force -Path $logDir, $runDir | Out-Null
 
 $envNames = @(
     'D_DATABASE_URL', 'D_NOTIFICATION_CHANNEL',
+    'D_ENABLE_SCHEDULER', 'D_SCHEDULER_INTERVAL_SECONDS',
     'M1_DATABASE_URL', 'M1_D_BASE_URL', 'M1_D_SERVICE_TOKEN', 'M1_ENABLE_SCHEDULER',
     'M2_DATABASE_URL', 'M2_D_BASE_URL', 'M2_D_SERVICE_TOKEN',
     'M2_M1_BASE_URL', 'M2_M1_SERVICE_TOKEN',
+    'M2_ENABLE_SCHEDULER', 'M2_SCHEDULER_INTERVAL_SECONDS',
     'M3_DATABASE_URL', 'M3_D_BASE_URL', 'M3_D_SERVICE_TOKEN',
-    'M3_M1_BASE_URL', 'M3_M1_SERVICE_TOKEN'
+    'M3_M1_BASE_URL', 'M3_M1_SERVICE_TOKEN',
+    'M3_ENABLE_SCHEDULER', 'M3_SCHEDULER_INTERVAL_SECONDS'
 )
 
 function Clear-AppEnv {
@@ -96,6 +99,8 @@ function Wait-Healthy {
 Start-App -Name 'd-common' -ServiceDir (Join-Path $root 'services\d-common') -Port 8000 -EnvVars @{
     D_DATABASE_URL = 'mysql+pymysql://d_user:d_pass@127.0.0.1:3306/campus_d?charset=utf8mb4'
     D_NOTIFICATION_CHANNEL = 'console'
+    D_ENABLE_SCHEDULER = 'true'
+    D_SCHEDULER_INTERVAL_SECONDS = '5'
 }
 Wait-Healthy -Name 'd-common' -Port 8000 | Out-Null
 
@@ -103,7 +108,7 @@ Start-App -Name 'm1-seat-booking' -ServiceDir (Join-Path $root 'services\m1-seat
     M1_DATABASE_URL = 'mysql+pymysql://m1_user:m1_pass@127.0.0.1:3306/campus_m1?charset=utf8mb4'
     M1_D_BASE_URL = 'http://127.0.0.1:8000'
     M1_D_SERVICE_TOKEN = 'dev-m1-token'
-    M1_ENABLE_SCHEDULER = 'false'
+    M1_ENABLE_SCHEDULER = 'true'
 }
 Wait-Healthy -Name 'm1-seat-booking' -Port 8001 | Out-Null
 
@@ -113,6 +118,8 @@ Start-App -Name 'm2-room-booking' -ServiceDir (Join-Path $root 'services\m2-room
     M2_D_SERVICE_TOKEN = 'dev-m2-token'
     M2_M1_BASE_URL = 'http://127.0.0.1:8001'
     M2_M1_SERVICE_TOKEN = 'dev-m2-token'
+    M2_ENABLE_SCHEDULER = 'true'
+    M2_SCHEDULER_INTERVAL_SECONDS = '60'
 }
 Wait-Healthy -Name 'm2-room-booking' -Port 8002 | Out-Null
 
@@ -122,6 +129,8 @@ Start-App -Name 'm3-repair' -ServiceDir (Join-Path $root 'services\m3-repair') -
     M3_D_SERVICE_TOKEN = 'dev-m3-token'
     M3_M1_BASE_URL = 'http://127.0.0.1:8001'
     M3_M1_SERVICE_TOKEN = 'dev-m3-token'
+    M3_ENABLE_SCHEDULER = 'true'
+    M3_SCHEDULER_INTERVAL_SECONDS = '60'
 }
 Wait-Healthy -Name 'm3-repair' -Port 8003 | Out-Null
 

@@ -31,6 +31,8 @@ services:
       D_SERVICE_TOKENS: dev-d-token,dev-m1-token,dev-m2-token,dev-m3-token
       D_SESSION_TTL_MINUTES: "480"
       D_SEED_ADMIN_PASSWORD: ChangeMe123!
+      D_ENABLE_SCHEDULER: "true"
+      D_SCHEDULER_INTERVAL_SECONDS: "5"
     depends_on:
       mysql:
         condition: service_healthy
@@ -72,6 +74,8 @@ services:
       M2_M1_BASE_URL: http://m1-seat-booking:8001
       M2_M1_SERVICE_TOKEN: dev-m2-token
       M2_APPROVAL_TIMEOUT_HOURS: "24"
+      M2_ENABLE_SCHEDULER: "true"
+      M2_SCHEDULER_INTERVAL_SECONDS: "60"
     depends_on:
       mysql:
         condition: service_healthy
@@ -96,6 +100,8 @@ services:
       M3_M1_SERVICE_TOKEN: dev-m3-token
       M3_ASSIGN_TIMEOUT_HOURS: "24"
       M3_PROCESS_TIMEOUT_HOURS: "48"
+      M3_ENABLE_SCHEDULER: "true"
+      M3_SCHEDULER_INTERVAL_SECONDS: "60"
     depends_on:
       mysql:
         condition: service_healthy

@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     m1_service_token: str = "dev-m3-token"
     assign_timeout_hours: int = 24
     process_timeout_hours: int = 48
+    enable_scheduler: bool = False
+    scheduler_interval_seconds: int = 60
     version: str = "0.1.0"
 
 

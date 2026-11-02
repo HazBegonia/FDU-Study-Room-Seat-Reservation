@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     seed_admin_password: str = "ChangeMe123!"
     notification_channel: str = "console"
     notification_max_attempts: int = 3
+    enable_scheduler: bool = False
+    scheduler_interval_seconds: int = 5
     smtp_host: str = "localhost"
     smtp_port: int = 25
     smtp_username: str = ""

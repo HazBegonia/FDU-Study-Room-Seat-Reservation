@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     m1_base_url: str = "http://localhost:8001"
     m1_service_token: str = "dev-m2-token"
     approval_timeout_hours: int = 24
+    enable_scheduler: bool = False
+    scheduler_interval_seconds: int = 60
     version: str = "0.1.0"
 
 

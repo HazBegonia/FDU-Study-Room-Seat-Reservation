@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -9,15 +10,31 @@ from app.audit.router import router as audit_router
 from app.catalog.router import router as catalog_router
 from app.identity.router import router as identity_router
 from app.notification.router import router as notification_router
+from app.scheduler import build_scheduler
 from app.shared.config import get_settings
 from app.shared.errors import ApiError, api_error_handler, validation_error_handler
 
 settings = get_settings()
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    scheduler = None
+    if settings.enable_scheduler:
+        scheduler = build_scheduler()
+        scheduler.start()
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
+
+
 app = FastAPI(
     title="校园资源服务平台 公共层 D",
     version=settings.version,
     description="身份与权限、空间与座位主数据、通知、审计。",
+    lifespan=lifespan,
 )
 
 

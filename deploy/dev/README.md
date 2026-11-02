@@ -98,6 +98,17 @@ powershell -ExecutionPolicy Bypass -File deploy\dev\start-all.ps1
 
 日志在 `deploy/dev/logs/`。
 
+启动脚本默认开启进程内后台任务：
+
+| 服务 | 任务 | 默认间隔 |
+|---|---|---|
+| D | 通知投递与重试 | 5 秒 |
+| M1 | 预约提醒、超时违约 | 1 分钟 |
+| M2 | 审批超时过期 | 60 秒 |
+| M3 | 报修超时升级 | 60 秒 |
+
+对应环境变量为 `D_ENABLE_SCHEDULER`、`M1_ENABLE_SCHEDULER`、`M2_ENABLE_SCHEDULER`、`M3_ENABLE_SCHEDULER`，间隔可用 `*_SCHEDULER_INTERVAL_SECONDS` 调整。
+
 ## 5. 启动前端
 
 ```bash

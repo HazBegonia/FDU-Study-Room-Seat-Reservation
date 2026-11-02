@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -6,15 +7,31 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import Response
 
 from app.application.router import router as application_router
+from app.scheduler import build_scheduler
 from app.shared.config import get_settings
 from app.shared.errors import ApiError, api_error_handler, validation_error_handler
 
 settings = get_settings()
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    scheduler = None
+    if settings.enable_scheduler:
+        scheduler = build_scheduler()
+        scheduler.start()
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
+
+
 app = FastAPI(
     title="校园资源服务平台 M2 整教室预约与审批",
     version=settings.version,
     description="整教室申请、多级审批、超时撤销与 M1 占用写回。",
+    lifespan=lifespan,
 )
 
 
