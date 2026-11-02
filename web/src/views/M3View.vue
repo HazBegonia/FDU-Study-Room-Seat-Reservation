@@ -257,7 +257,7 @@ onMounted(async () => {
           <select v-model.number="form.seatId">
             <option :value="null">不指定座位</option>
             <option v-for="seat in repairSeats" :key="seat.id" :value="seat.id">
-              {{ seat.code }}（#{{ seat.id }}）
+              {{ seat.code }}
             </option>
           </select>
         </label>
