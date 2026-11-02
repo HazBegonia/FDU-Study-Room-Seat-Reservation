@@ -101,30 +101,11 @@ def _current_step(application: RoomApplication) -> ApprovalStep:
     raise ApiError(500, "INTERNAL_ERROR", "审批步骤缺失")
 
 
-def _allowed_space_ids(user: UserContext) -> set[int] | None:
-    if "super_admin" in user.roles or "operations_admin" in user.roles:
-        return None
-    if any(scope_type == "global" for scope_type, _ in user.scopes):
-        return None
-    return {
-        scope_id
-        for scope_type, scope_id in user.scopes
-        if scope_type == "space" and scope_id is not None
-    }
-
-
-def _scope_allows(user: UserContext, space_id: int) -> bool:
-    allowed = _allowed_space_ids(user)
-    return allowed is None or space_id in allowed
-
-
 def _ensure_approver(user: UserContext, application: RoomApplication, step: ApprovalStep) -> None:
     if application.applicant_id == user.user_id:
         raise ApiError(403, "SELF_APPROVAL_FORBIDDEN", "不能审批自己提交的申请")
     if step.approver_role not in user.roles and "super_admin" not in user.roles:
         raise ApiError(403, "FORBIDDEN", "当前用户不是该步骤的审批人")
-    if not _scope_allows(user, application.space_id):
-        raise ApiError(403, "FORBIDDEN", "该申请不在你的管理范围内")
 
 
 def create_application(
@@ -193,12 +174,6 @@ def get_application(db: Session, user: UserContext, application_id: int) -> Room
         and not ({"room_admin", "operations_admin", "super_admin"} & user.roles)
     ):
         raise ApiError(403, "FORBIDDEN", "无权查看该申请")
-    if (
-        application.applicant_id != user.user_id
-        and "room_admin" in user.roles
-        and not _scope_allows(user, application.space_id)
-    ):
-        raise ApiError(403, "FORBIDDEN", "该申请不在你的管理范围内")
     return application
 
 
@@ -231,11 +206,6 @@ def list_all_applications(
     stmt = _app_query()
     if status is not None:
         stmt = stmt.where(RoomApplication.status == status)
-    allowed = _allowed_space_ids(user)
-    if allowed is not None:
-        if not allowed:
-            return [], 0
-        stmt = stmt.where(RoomApplication.space_id.in_(allowed))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     items = db.scalars(
         stmt.order_by(RoomApplication.created_at.desc())
@@ -292,11 +262,6 @@ def list_pending(
     )
     if "super_admin" not in user.roles:
         stmt = stmt.where(ApprovalStep.approver_role.in_(user.roles))
-    allowed = _allowed_space_ids(user)
-    if allowed is not None:
-        if not allowed:
-            return [], 0
-        stmt = stmt.where(RoomApplication.space_id.in_(allowed))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     items = db.scalars(
         stmt.order_by(RoomApplication.created_at)

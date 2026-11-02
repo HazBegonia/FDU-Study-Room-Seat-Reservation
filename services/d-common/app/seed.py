@@ -135,8 +135,9 @@ def seed(db: Session) -> None:
         )
     )
     if room_admin_link is not None:
-        room_admin_link.scope_type = "space"
-        room_admin_link.scope_id = lib.id
+        # 本期教室管理员管理全部空间，不按院系或空间拆分。
+        room_admin_link.scope_type = "global"
+        room_admin_link.scope_id = None
 
     db.commit()
 

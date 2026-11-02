@@ -19,3 +19,13 @@ def test_seed_is_idempotent(db):
     seed(db)
 
     assert _counts(db) == before
+
+
+def test_seeded_room_admin_has_global_scope(db):
+    user = db.scalar(select(User).where(User.username == "roomadmin1"))
+    assert user is not None
+    link = db.scalar(select(UserRole).where(UserRole.user_id == user.id))
+
+    assert link is not None
+    assert link.scope_type == "global"
+    assert link.scope_id is None

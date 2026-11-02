@@ -170,22 +170,22 @@ def test_room_admin_can_list_reviewed_applications(client):
     assert student.status_code == 403
 
 
-def test_room_admin_scope_limits_approvals(client):
+def test_room_admin_can_approve_any_space(client):
     application = _create(client, space_id=2)
+    pending = client.get(
+        "/api/v1/applications/pending",
+        headers=auth("room-admin-token"),
+    )
 
     response = client.post(
         f"/api/v1/applications/{application['id']}/approve",
         headers=auth("room-admin-token"),
         json={},
     )
-    pending = client.get(
-        "/api/v1/applications/pending",
-        headers=auth("room-admin-token"),
-    )
 
-    assert response.status_code == 403
-    assert response.json()["code"] == "FORBIDDEN"
-    assert pending.json()["total"] == 0
+    assert pending.json()["total"] == 1
+    assert response.status_code == 200
+    assert response.json()["status"] == "APPROVED"
 
 
 def test_admin_can_configure_multi_level_flow(client):

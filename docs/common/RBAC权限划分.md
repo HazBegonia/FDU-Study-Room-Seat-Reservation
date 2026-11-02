@@ -89,12 +89,12 @@
 | 角色 | 数据范围 |
 |---|---|
 | `student` | 本人 |
-| `room_admin` | 被分配的空间或院系 |
+| `room_admin` | 全部空间（本期不按院系拆分） |
 | `operations_admin` | 全量只读 |
 | `repair_staff` | 派给自己的工单 |
 | `super_admin` | 全量 |
 
-授权记录包含 `scope_type`（`global` / `department` / `space`）与 `scope_id`。
+授权记录包含 `scope_type`（`global` / `department` / `space`）与 `scope_id`。本期 `room_admin` 的授权记录使用 `global`，不按院系或空间拆分管理员。
 
 ## 授权与账号
 

@@ -39,14 +39,16 @@ source: openspec/changes/add-common-layer-foundation/specs/common-identity-acces
 
 **规则**
 
-- 支持创建角色、绑定权限点、向用户授予带范围的角色。
-- 授权判断同时检查账号状态、权限点和资源范围，默认拒绝未知权限。
+- 支持创建角色、绑定权限点、向用户授予角色。
+- 授权记录保留范围字段；本期 `room_admin` 使用全局范围，可管理全部空间，不按院系拆分管理员。
+- 授权判断检查账号状态和权限点，默认拒绝未知权限。
 - 不采信请求体中的用户 ID、角色或院系。
 - 撤销授权后新请求立即生效。
 
 **验收标准**
 
-- Given 管理员只有空间 A 的权限，When 修改空间 B，Then 返回 403。
+- Given `room_admin` 用户，When 修改任意空间，Then 允许。
+- Given 无对应权限点的用户，When 管理空间，Then 返回 403 `FORBIDDEN`。
 - Given 撤销用户权限，When 用户发起新请求，Then 被拒绝，即使会话未过期。
 - Given 未登记的权限点，When 尝试绑定到角色，Then 拒绝。
 
@@ -92,4 +94,5 @@ source: openspec/changes/add-common-layer-foundation/specs/common-identity-acces
 ## 关联决策
 
 - 账号由 `super_admin` 创建和授权。
+- 本期不按院系拆分教室管理员，`room_admin` 的授权记录使用 `global` 范围。
 - 会话令牌校验结果可缓存 30 秒，缓存到期后旧令牌失效。

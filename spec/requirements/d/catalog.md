@@ -56,15 +56,17 @@ source: openspec/changes/add-common-layer-foundation/specs/common-space-catalog/
 
 **规则**
 
-- 维护空间、座位和开放规则需要权限与范围检查。
+- 维护空间、座位和开放规则需要 `d.catalog.manage` 权限。
+- 本期 `room_admin` 使用全局范围，可维护全部空间，不按院系拆分管理员。
 - 并发修改使用版本号或条件更新，避免旧数据覆盖新修改。
 - 成功维护写入审计事件。
-- 创建座位检查父空间权限。
+- 创建座位检查父空间存在。
 
 **验收标准**
 
+- Given `room_admin` 用户，When 修改任意空间或在任意空间创建座位，Then 允许。
+- Given 无 `d.catalog.manage` 的用户，When 修改空间，Then 返回 403 `FORBIDDEN`。
 - Given 管理员基于旧版本提交更新，When 另一管理员已修改，Then 返回 409 冲突。
-- Given 只有空间 A 权限，When 在空间 B 创建座位，Then 返回 403。
 - Given 成功更新，When 查询审计，Then 能定位操作者、对象和时间。
 
 **关联 API**：`PATCH /api/v1/spaces/{id}`、`PATCH /api/v1/seats/{id}`
@@ -91,3 +93,4 @@ source: openspec/changes/add-common-layer-foundation/specs/common-space-catalog/
 ## 关联决策
 
 - 主数据启停由管理员维护，动态可约性由 M1 根据限制计算。
+- 本期不按院系拆分教室管理员，`room_admin` 的授权记录使用 `global` 范围。

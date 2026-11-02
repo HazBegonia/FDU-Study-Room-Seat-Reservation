@@ -257,7 +257,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     Forbidden:
-      description: 无权限或超出数据范围
+      description: 无权限
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}

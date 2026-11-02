@@ -92,6 +92,21 @@ def test_room_admin_can_create_space_and_duplicate_is_rejected(client):
     assert duplicate.json()["code"] == "SPACE_CODE_EXISTS"
 
 
+def test_room_admin_can_manage_seats_in_any_space(client):
+    token = login(client, "roomadmin1")
+    spaces = _spaces(client, token)["items"]
+    cs = next(item for item in spaces if item["code"] == "CS-101")
+
+    created = client.post(
+        f"/api/v1/spaces/{cs['id']}/seats",
+        headers=_auth(token),
+        json={"code": "B-99", "socket_types": ["fixed"]},
+    )
+
+    assert created.status_code == 201
+    assert created.json()["space_id"] == cs["id"]
+
+
 def test_space_update_detects_version_conflict(client):
     token = login(client, "roomadmin1")
     spaces = _spaces(client, token)["items"]
