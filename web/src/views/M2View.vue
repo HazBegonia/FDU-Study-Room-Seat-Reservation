@@ -35,6 +35,7 @@ const spaces = ref<Space[]>([])
 const applications = ref<Application[]>([])
 const pending = ref<Application[]>([])
 const allApplications = ref<Application[]>([])
+const reviewed = ref<Application[]>([])
 const error = ref('')
 const message = ref('')
 
@@ -84,10 +85,12 @@ async function loadApplications() {
     applications.value = response.data.items
   }
   if (canApprove.value) {
-    const pendingResponse = await m2Api.get('/api/v1/applications/pending', {
-      params: { page_size: 100 },
-    })
+    const [pendingResponse, reviewedResponse] = await Promise.all([
+      m2Api.get('/api/v1/applications/pending', { params: { page_size: 100 } }),
+      m2Api.get('/api/v1/applications/reviewed', { params: { page_size: 100 } }),
+    ])
     pending.value = pendingResponse.data.items
+    reviewed.value = reviewedResponse.data.items
   }
   if (canViewAll.value) {
     const allResponse = await m2Api.get('/api/v1/applications', {
@@ -274,6 +277,45 @@ onMounted(async () => {
           </tr>
           <tr v-if="allApplications.length === 0">
             <td colspan="7" class="hint">暂无申请</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="canApprove" class="card">
+      <h2>我的审批</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>申请人</th>
+            <th>空间</th>
+            <th>时间</th>
+            <th>用途</th>
+            <th>状态</th>
+            <th>审批进度</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="application in reviewed" :key="application.id">
+            <td>{{ application.id }}</td>
+            <td>{{ application.applicant_id }}</td>
+            <td>{{ application.space_id }}</td>
+            <td>{{ formatTime(application.start_at) }} - {{ formatTime(application.end_at) }}</td>
+            <td>{{ application.purpose }}</td>
+            <td>
+              <span class="badge" :class="{ success: application.status === 'APPROVED', danger: application.status === 'REJECTED' }">
+                {{ statusLabels[application.status] ?? application.status }}
+              </span>
+            </td>
+            <td>
+              <span v-for="step in application.steps" :key="step.step_no" class="badge" style="margin-right: 0.3rem">
+                {{ step.step_no }}. {{ step.approver_role }} / {{ step.decision }}
+              </span>
+            </td>
+          </tr>
+          <tr v-if="reviewed.length === 0">
+            <td colspan="7" class="hint">还没有审批记录</td>
           </tr>
         </tbody>
       </table>

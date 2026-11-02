@@ -18,6 +18,7 @@ from app.application.service import (
     list_all_applications,
     list_my_applications,
     list_pending,
+    list_reviewed_applications,
     reject,
     set_approval_flow,
 )
@@ -108,10 +109,10 @@ def list_all_applications_endpoint(
     status: str | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    _user: UserContext = Depends(require_permission("m2.application.read_all")),
+    user: UserContext = Depends(require_permission("m2.application.read_all")),
     db: Session = Depends(get_db),
 ) -> ApplicationPage:
-    items, total = list_all_applications(db, status, page, page_size)
+    items, total = list_all_applications(db, user, status, page, page_size)
     return ApplicationPage(
         items=[ApplicationOut.model_validate(item) for item in items],
         page=page,
@@ -132,6 +133,26 @@ def list_pending_endpoint(
     db: Session = Depends(get_db),
 ) -> ApplicationPage:
     items, total = list_pending(db, user, page, page_size)
+    return ApplicationPage(
+        items=[ApplicationOut.model_validate(item) for item in items],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.get(
+    "/api/v1/applications/reviewed",
+    response_model=ApplicationPage,
+    tags=["applications"],
+)
+def list_reviewed_applications_endpoint(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    user: UserContext = Depends(require_permission("m2.application.approve")),
+    db: Session = Depends(get_db),
+) -> ApplicationPage:
+    items, total = list_reviewed_applications(db, user, page, page_size)
     return ApplicationPage(
         items=[ApplicationOut.model_validate(item) for item in items],
         page=page,

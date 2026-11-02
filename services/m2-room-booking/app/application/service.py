@@ -102,7 +102,7 @@ def _current_step(application: RoomApplication) -> ApprovalStep:
 
 
 def _allowed_space_ids(user: UserContext) -> set[int] | None:
-    if "super_admin" in user.roles:
+    if "super_admin" in user.roles or "operations_admin" in user.roles:
         return None
     if any(scope_type == "global" for scope_type, _ in user.scopes):
         return None
@@ -223,6 +223,7 @@ def list_my_applications(
 
 def list_all_applications(
     db: Session,
+    user: UserContext,
     status: str | None,
     page: int,
     page_size: int,
@@ -230,6 +231,36 @@ def list_all_applications(
     stmt = _app_query()
     if status is not None:
         stmt = stmt.where(RoomApplication.status == status)
+    allowed = _allowed_space_ids(user)
+    if allowed is not None:
+        if not allowed:
+            return [], 0
+        stmt = stmt.where(RoomApplication.space_id.in_(allowed))
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    items = db.scalars(
+        stmt.order_by(RoomApplication.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return list(items), total
+
+
+def list_reviewed_applications(
+    db: Session,
+    user: UserContext,
+    page: int,
+    page_size: int,
+) -> tuple[list[RoomApplication], int]:
+    reviewed = (
+        select(ApprovalStep.id)
+        .where(
+            ApprovalStep.application_id == RoomApplication.id,
+            ApprovalStep.approver_id == user.user_id,
+            ApprovalStep.decision.in_(["APPROVED", "REJECTED"]),
+        )
+        .exists()
+    )
+    stmt = _app_query().where(reviewed)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     items = db.scalars(
         stmt.order_by(RoomApplication.created_at.desc())

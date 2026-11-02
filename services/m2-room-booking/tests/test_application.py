@@ -142,6 +142,34 @@ def test_expired_application_notifies_applicant(client, db, fake_notification, f
     assert any(event["action"] == "m2.application.expire" for event in fake_audit.events)
 
 
+def test_room_admin_can_list_reviewed_applications(client):
+    application = _create(client)
+    client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("room-admin-token"),
+        json={"comment": "通过"},
+    )
+
+    reviewed = client.get(
+        "/api/v1/applications/reviewed",
+        headers=auth("room-admin-token"),
+    )
+    other_admin = client.get(
+        "/api/v1/applications/reviewed",
+        headers=auth("admin-token"),
+    )
+    student = client.get(
+        "/api/v1/applications/reviewed",
+        headers=auth("student-token"),
+    )
+
+    assert reviewed.status_code == 200
+    assert reviewed.json()["total"] == 1
+    assert reviewed.json()["items"][0]["id"] == application["id"]
+    assert other_admin.json()["total"] == 0
+    assert student.status_code == 403
+
+
 def test_room_admin_scope_limits_approvals(client):
     application = _create(client, space_id=2)
 
