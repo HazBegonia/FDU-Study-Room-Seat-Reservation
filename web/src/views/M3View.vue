@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import { dApi, errorMessage, m3Api } from '../lib/http'
 import { useAuthStore } from '../stores/auth'
@@ -8,6 +8,11 @@ interface Space {
   id: number
   code: string
   name: string
+}
+
+interface RepairSeat {
+  id: number
+  code: string
 }
 
 interface OrderEvent {
@@ -31,6 +36,7 @@ interface Order {
 
 const auth = useAuthStore()
 const spaces = ref<Space[]>([])
+const repairSeats = ref<RepairSeat[]>([])
 const myOrders = ref<Order[]>([])
 const allOrders = ref<Order[]>([])
 const repairStaff = ref<Array<{ id: number; display_name: string }>>([])
@@ -94,6 +100,30 @@ async function loadRepairStaff() {
       display_name: user.display_name,
     }))
 }
+
+async function loadRepairSeats(spaceId: number) {
+  const response = await dApi.get(`/api/v1/spaces/${spaceId}/seats`, {
+    params: { page_size: 100 },
+  })
+  repairSeats.value = response.data.items.map((seat: { id: number; code: string }) => ({
+    id: seat.id,
+    code: seat.code,
+  }))
+}
+
+watch(
+  () => form.spaceId,
+  (spaceId) => {
+    form.seatId = null
+    if (spaceId) {
+      loadRepairSeats(spaceId).catch((err) => {
+        error.value = errorMessage(err)
+      })
+    } else {
+      repairSeats.value = []
+    }
+  },
+)
 
 async function loadOrders() {
   if (canReport.value) {
@@ -223,8 +253,13 @@ onMounted(async () => {
           </select>
         </label>
         <label class="field">
-          座位 ID（可选）
-          <input v-model.number="form.seatId" type="number" min="1" />
+          座位（可选）
+          <select v-model.number="form.seatId">
+            <option :value="null">不指定座位</option>
+            <option v-for="seat in repairSeats" :key="seat.id" :value="seat.id">
+              {{ seat.code }}（#{{ seat.id }}）
+            </option>
+          </select>
         </label>
         <label class="field" style="flex: 1">
           故障描述

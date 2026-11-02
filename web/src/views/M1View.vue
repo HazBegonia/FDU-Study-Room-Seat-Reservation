@@ -49,6 +49,7 @@ interface CheckinCode {
 const auth = useAuthStore()
 const spaces = ref<Space[]>([])
 const seats = ref<Seat[]>([])
+const selectedSeatId = ref<number | null>(null)
 const bookings = ref<Booking[]>([])
 const error = ref('')
 const message = ref('')
@@ -86,6 +87,10 @@ const statsTo = ref(today())
 
 const selectedSpace = computed(() =>
   spaces.value.find((space) => space.id === form.spaceId),
+)
+
+const selectedSeat = computed(
+  () => seats.value.find((seat) => seat.id === selectedSeatId.value) ?? null,
 )
 
 const codeGroups = computed(() => {
@@ -133,6 +138,9 @@ async function searchSeats() {
       params: params(),
     })
     seats.value = response.data.items
+    if (!seats.value.some((seat) => seat.id === selectedSeatId.value)) {
+      selectedSeatId.value = seats.value[0]?.id ?? null
+    }
   } catch (err) {
     error.value = errorMessage(err)
   } finally {
@@ -158,6 +166,12 @@ async function book(seat: Seat) {
     await Promise.all([searchSeats(), loadBookings()])
   } catch (err) {
     error.value = errorMessage(err)
+  }
+}
+
+async function bookSelected() {
+  if (selectedSeat.value !== null) {
+    await book(selectedSeat.value)
   }
 }
 
@@ -300,6 +314,17 @@ onMounted(async () => {
 
     <div class="card">
       <h2>可预约座位</h2>
+      <div v-if="seats.length > 0" class="row" style="margin-bottom: 1rem">
+        <label class="field">
+          座位号
+          <select v-model.number="selectedSeatId">
+            <option v-for="seat in seats" :key="seat.id" :value="seat.id">
+              {{ seat.code }}（{{ seat.socket_types.map(socketLabel).join(' / ') || '无插座' }}）
+            </option>
+          </select>
+        </label>
+        <button @click="bookSelected">预约所选座位</button>
+      </div>
       <p v-if="seats.length === 0" class="hint">还没有搜索结果，选择时间后点击“搜索”。</p>
       <div class="grid">
         <div v-for="seat in seats" :key="seat.id" class="seat">
