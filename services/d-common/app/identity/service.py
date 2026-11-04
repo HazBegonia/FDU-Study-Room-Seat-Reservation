@@ -74,7 +74,10 @@ def get_user_by_token(db: Session, token: str) -> User | None:
     session = get_session_by_token(db, token)
     if session is None:
         return None
-    return db.scalar(_user_query().where(User.id == session.user_id))
+    user = db.scalar(_user_query().where(User.id == session.user_id))
+    if user is None or user.status != "ENABLED":
+        return None
+    return user
 
 
 def permissions_for_user(db: Session, user_id: int) -> set[str]:
@@ -110,7 +113,7 @@ def introspect(db: Session, token: str) -> IntrospectResponse:
     if session is None:
         return IntrospectResponse(valid=False)
     user = db.scalar(_user_query().where(User.id == session.user_id))
-    if user is None:
+    if user is None or user.status != "ENABLED":
         return IntrospectResponse(valid=False)
     return IntrospectResponse(
         valid=True,

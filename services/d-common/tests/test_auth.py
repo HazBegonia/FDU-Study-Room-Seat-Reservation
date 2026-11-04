@@ -76,6 +76,28 @@ def test_internal_list_users_by_role(client):
     assert forbidden.status_code == 401
 
 
+def test_disabled_user_token_is_rejected(client):
+    token = login(client, "admin")
+    headers = {"Authorization": f"Bearer {token}"}
+    me = client.get("/api/v1/auth/me", headers=headers).json()
+
+    disabled = client.patch(
+        f"/api/v1/users/{me['id']}",
+        headers=headers,
+        json={"status": "DISABLED"},
+    )
+    after = client.get("/api/v1/auth/me", headers=headers)
+    introspect = client.post(
+        "/internal/v1/auth/introspect",
+        headers={"X-Service-Token": "dev-d-token"},
+        json={"token": token},
+    )
+
+    assert disabled.status_code == 200
+    assert after.status_code == 401
+    assert introspect.json()["valid"] is False
+
+
 def test_introspect_marks_invalid_token(client):
     response = client.post(
         "/internal/v1/auth/introspect",

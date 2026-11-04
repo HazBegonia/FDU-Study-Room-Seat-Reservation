@@ -390,12 +390,18 @@ def cancel(
     audit: AuditClient | None = None,
 ) -> RoomApplication:
     application = get_application(db, user, application_id)
-    if application.applicant_id != user.user_id and "super_admin" not in user.roles:
-        raise ApiError(403, "FORBIDDEN", "只能撤销本人的申请")
-    if application.status not in {"PENDING", "APPROVED"}:
-        raise ApiError(409, "INVALID_STATE", "当前状态不能撤销")
+    is_applicant = application.applicant_id == user.user_id
+    is_super = "super_admin" in user.roles
+    can_admin_cancel = "m2.application.approve" in user.permissions or is_super
     if application.status == "APPROVED":
+        if not can_admin_cancel:
+            raise ApiError(403, "FORBIDDEN", "批准后的申请需要管理员撤销")
         m1_client.release_restriction("M2_ROOM", str(application.id))
+    elif application.status == "PENDING":
+        if not is_applicant and not is_super:
+            raise ApiError(403, "FORBIDDEN", "只能撤销本人的申请")
+    else:
+        raise ApiError(409, "INVALID_STATE", "当前状态不能撤销")
     application.status = "CANCELLED"
     db.commit()
     db.refresh(application)

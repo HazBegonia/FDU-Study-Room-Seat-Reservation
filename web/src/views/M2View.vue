@@ -58,6 +58,18 @@ const canViewAll = computed(
   () => auth.roles.has('operations_admin') || auth.roles.has('super_admin'),
 )
 
+function canCancel(application: Application) {
+  if (application.status === 'APPROVED') {
+    return auth.roles.has('room_admin') || auth.roles.has('super_admin')
+  }
+  if (application.status === 'PENDING') {
+    return (
+      application.applicant_id === auth.user?.id || auth.roles.has('super_admin')
+    )
+  }
+  return false
+}
+
 const statusLabels: Record<string, string> = {
   PENDING: '待审批',
   APPROVED: '已批准',
@@ -226,7 +238,7 @@ onMounted(async () => {
             </td>
             <td>
               <button
-                v-if="['PENDING', 'APPROVED'].includes(application.status)"
+                v-if="canCancel(application)"
                 class="secondary"
                 @click="cancel(application)"
               >

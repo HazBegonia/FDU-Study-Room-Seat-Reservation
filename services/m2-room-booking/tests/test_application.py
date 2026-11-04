@@ -263,6 +263,43 @@ def test_cancel_pending_application(client):
     assert response.json()["status"] == "CANCELLED"
 
 
+def test_applicant_cannot_cancel_approved_application(client):
+    application = _create(client)
+    approved = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("room-admin-token"),
+        json={},
+    )
+    assert approved.status_code == 200
+
+    response = client.post(
+        f"/api/v1/applications/{application['id']}/cancel",
+        headers=auth("student-token"),
+    )
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "FORBIDDEN"
+
+
+def test_room_admin_can_cancel_approved_application(client, fake_m1):
+    application = _create(client)
+    approved = client.post(
+        f"/api/v1/applications/{application['id']}/approve",
+        headers=auth("room-admin-token"),
+        json={},
+    )
+    assert approved.status_code == 200
+
+    response = client.post(
+        f"/api/v1/applications/{application['id']}/cancel",
+        headers=auth("room-admin-token"),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "CANCELLED"
+    assert ("M2_ROOM", str(application["id"])) in fake_m1.released
+
+
 def test_final_approval_rechecks_availability(client, fake_m1):
     application = _create(client)
     fake_m1.available = False
