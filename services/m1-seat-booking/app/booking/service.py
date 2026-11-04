@@ -49,14 +49,16 @@ def list_spaces(
     category: str | None,
 ) -> dict[str, Any]:
     data = client.list_spaces(user.token, department_id, category)
-    items = [
-        item
-        for item in data.get("items", [])
-        if not (
-            item.get("category") == "department"
-            and item.get("department_id") != user.department_id
-        )
-    ]
+    items = data.get("items", [])
+    if "m1.booking.read_all" not in user.permissions:
+        items = [
+            item
+            for item in items
+            if not (
+                item.get("category") == "department"
+                and item.get("department_id") != user.department_id
+            )
+        ]
     return {
         "items": items,
         "page": data.get("page", 1),

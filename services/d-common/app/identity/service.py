@@ -149,6 +149,10 @@ def list_users_by_role(db: Session, role_code: str) -> list[User]:
     return list(db.scalars(stmt).all())
 
 
+def list_departments(db: Session) -> list[Department]:
+    return list(db.scalars(select(Department).order_by(Department.id)).all())
+
+
 def list_users(
     db: Session,
     department_id: int | None,

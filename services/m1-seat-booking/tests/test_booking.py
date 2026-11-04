@@ -12,6 +12,16 @@ def test_student_only_sees_own_department_and_public_spaces(client):
     assert [item["code"] for item in other.json()["items"]] == ["LIB-3F-01"]
 
 
+def test_room_admin_sees_spaces_from_all_departments(client):
+    response = client.get("/api/v1/spaces", headers=auth("other-admin-token"))
+
+    assert response.status_code == 200
+    assert {item["code"] for item in response.json()["items"]} == {
+        "LIB-3F-01",
+        "CS-101",
+    }
+
+
 def test_list_bookable_seats_and_socket_filter(client):
     start, end = future_slot()
     params = {"start_at": start.isoformat(), "end_at": end.isoformat()}

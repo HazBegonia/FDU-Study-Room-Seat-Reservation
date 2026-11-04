@@ -76,6 +76,21 @@ def test_internal_list_users_by_role(client):
     assert forbidden.status_code == 401
 
 
+def test_list_departments_requires_auth_and_returns_seed(client):
+    unauth = client.get("/api/v1/departments")
+    token = login(client, "student1")
+    response = client.get(
+        "/api/v1/departments",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert unauth.status_code == 401
+    assert response.status_code == 200
+    assert response.json() == [
+        {"id": 1, "code": "CS", "name": "计算机科学与技术学院"}
+    ]
+
+
 def test_disabled_user_token_is_rejected(client):
     token = login(client, "admin")
     headers = {"Authorization": f"Bearer {token}"}

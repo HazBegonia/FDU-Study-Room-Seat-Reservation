@@ -9,6 +9,7 @@ from app.identity.schemas import (
     AssignRoleRequest,
     CreateRoleRequest,
     CreateUserRequest,
+    DepartmentOut,
     IntrospectRequest,
     IntrospectResponse,
     LoginRequest,
@@ -30,6 +31,7 @@ from app.identity.service import (
     get_user,
     get_user_by_token,
     introspect,
+    list_departments,
     list_roles,
     list_users,
     list_users_by_role,
@@ -80,6 +82,21 @@ def logout(
 @router.get("/api/v1/auth/me", response_model=UserOut, tags=["auth"])
 def me(user: User = Depends(get_current_user)) -> UserOut:
     return UserOut.from_user(user)
+
+
+@router.get(
+    "/api/v1/departments",
+    response_model=list[DepartmentOut],
+    tags=["departments"],
+)
+def list_departments_endpoint(
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+) -> list[DepartmentOut]:
+    return [
+        DepartmentOut.model_validate(department)
+        for department in list_departments(db)
+    ]
 
 
 @router.post(

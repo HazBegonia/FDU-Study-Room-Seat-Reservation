@@ -93,6 +93,13 @@ USERS = {
         "roles": ["room_admin"],
         "permissions": ROOM_ADMIN_PERMISSIONS,
     },
+    "other-admin-token": {
+        "valid": True,
+        "user_id": 4,
+        "department_id": 2,
+        "roles": ["room_admin"],
+        "permissions": ROOM_ADMIN_PERMISSIONS,
+    },
 }
 
 

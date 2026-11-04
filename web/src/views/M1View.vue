@@ -21,6 +21,12 @@ interface Space {
   department_id: number | null
 }
 
+interface Department {
+  id: number
+  code: string
+  name: string
+}
+
 interface Seat {
   id: number
   space_id: number
@@ -48,6 +54,8 @@ interface CheckinCode {
 
 const auth = useAuthStore()
 const spaces = ref<Space[]>([])
+const departments = ref<Department[]>([])
+const departmentFilter = ref('')
 const seats = ref<Seat[]>([])
 const selectedSeatId = ref<number | null>(null)
 const bookings = ref<Booking[]>([])
@@ -97,6 +105,15 @@ const selectedSpace = computed(() =>
   spaces.value.find((space) => space.id === form.spaceId),
 )
 
+const departmentOptions = computed(() => {
+  if (auth.roles.has('student') && auth.user?.department_id) {
+    return departments.value.filter(
+      (department) => department.id === auth.user?.department_id,
+    )
+  }
+  return departments.value
+})
+
 const selectedSeat = computed(
   () => seats.value.find((seat) => seat.id === selectedSeatId.value) ?? null,
 )
@@ -112,6 +129,17 @@ watch(
     checkinCode.value = null
   },
 )
+
+watch(departmentFilter, async () => {
+  error.value = ''
+  seats.value = []
+  selectedSeatId.value = null
+  try {
+    await loadSpaces()
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+})
 
 const statusLabels: Record<string, string> = {
   PENDING_CHECKIN: '待签到',
@@ -129,11 +157,19 @@ function params() {
   }
 }
 
+async function loadDepartments() {
+  const response = await dApi.get('/api/v1/departments')
+  departments.value = response.data
+}
+
 async function loadSpaces() {
-  const response = await dApi.get('/api/v1/spaces', { params: { page_size: 100 } })
+  const params = departmentFilter.value
+    ? { department_id: Number(departmentFilter.value) }
+    : undefined
+  const response = await m1Api.get('/api/v1/spaces', { params })
   spaces.value = response.data.items
-  if (!form.spaceId && spaces.value.length > 0) {
-    form.spaceId = spaces.value[0].id
+  if (!spaces.value.some((space) => space.id === form.spaceId)) {
+    form.spaceId = spaces.value[0]?.id ?? 0
   }
 }
 
@@ -263,9 +299,9 @@ async function loadCheckinCode() {
 onMounted(async () => {
   try {
     if (canBook.value) {
-      await Promise.all([loadSpaces(), loadBookings()])
+      await Promise.all([loadDepartments(), loadSpaces(), loadBookings()])
     } else if (canManage.value) {
-      await loadSpaces()
+      await Promise.all([loadDepartments(), loadSpaces()])
     }
     if (canViewStats.value) {
       await loadStats()
@@ -282,6 +318,19 @@ onMounted(async () => {
     <div class="card">
       <h2>搜索可预约座位</h2>
       <div class="row">
+        <label class="field">
+          院系
+          <select v-model="departmentFilter">
+            <option value="">全部院系</option>
+            <option
+              v-for="department in departmentOptions"
+              :key="department.id"
+              :value="String(department.id)"
+            >
+              {{ department.name }}
+            </option>
+          </select>
+        </label>
         <label class="field">
           自习室
           <select v-model.number="form.spaceId">
@@ -314,7 +363,7 @@ onMounted(async () => {
             <option value="rail">移动导轨</option>
           </select>
         </label>
-        <button :disabled="loading" @click="searchSeats">搜索</button>
+        <button :disabled="loading || !form.spaceId" @click="searchSeats">搜索</button>
       </div>
       <p v-if="error" class="error">{{ error }}</p>
       <p v-if="message" class="success">{{ message }}</p>

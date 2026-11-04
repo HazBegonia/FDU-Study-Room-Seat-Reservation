@@ -13,6 +13,8 @@ tags:
     description: 登录与会话
   - name: users
     description: 用户管理
+  - name: departments
+    description: 院系列表
   - name: roles
     description: 角色与授权
   - name: internal
@@ -58,6 +60,21 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/departments:
+    get:
+      tags: [departments]
+      summary: 院系列表
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 院系列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Department'}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/v1/users:
     get:
@@ -309,6 +326,13 @@ components:
         token_type: {type: string, enum: [Bearer]}
         expires_at: {type: string, format: date-time}
         user: {$ref: '#/components/schemas/User'}
+    Department:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: {type: integer}
+        code: {type: string}
+        name: {type: string}
     User:
       type: object
       required: [id, username, display_name, status]
