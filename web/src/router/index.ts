@@ -8,6 +8,7 @@ import M1View from '../views/M1View.vue'
 import M2View from '../views/M2View.vue'
 import M3View from '../views/M3View.vue'
 import NotificationsView from '../views/NotificationsView.vue'
+import UsersView from '../views/UsersView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -18,6 +19,7 @@ const router = createRouter({
     { path: '/m1', component: M1View, meta: { module: 'm1' } },
     { path: '/m2', component: M2View, meta: { module: 'm2' } },
     { path: '/m3', component: M3View, meta: { module: 'm3' } },
+    { path: '/admin/users', component: UsersView, meta: { module: 'users' } },
     {
       path: '/notifications',
       component: NotificationsView,

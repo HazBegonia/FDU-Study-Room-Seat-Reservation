@@ -1,4 +1,4 @@
-export type ModuleKey = 'dashboard' | 'm1' | 'm2' | 'm3' | 'notifications'
+export type ModuleKey = 'dashboard' | 'm1' | 'm2' | 'm3' | 'users' | 'notifications'
 
 export interface ModuleDef {
   key: ModuleKey
@@ -11,10 +11,11 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
   m1: { key: 'm1', path: '/m1', label: '自习座位' },
   m2: { key: 'm2', path: '/m2', label: '整教室申请' },
   m3: { key: 'm3', path: '/m3', label: '物业报修' },
+  users: { key: 'users', path: '/admin/users', label: '账号管理' },
   notifications: { key: 'notifications', path: '/notifications', label: '通知' },
 }
 
-const ORDER: ModuleKey[] = ['dashboard', 'm1', 'm2', 'm3', 'notifications']
+const ORDER: ModuleKey[] = ['dashboard', 'm1', 'm2', 'm3', 'users', 'notifications']
 
 export function allowedModules(roles: Set<string>): ModuleKey[] {
   if (roles.has('super_admin')) return [...ORDER]

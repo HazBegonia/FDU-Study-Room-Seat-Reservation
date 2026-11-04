@@ -15,6 +15,7 @@ const pageTitle = computed(() => {
     '/m1': '自习座位',
     '/m2': '整教室申请',
     '/m3': '物业报修',
+    '/admin/users': '账号管理',
     '/notifications': '通知',
   }
   return titles[route.path] ?? '校园资源服务'
@@ -38,6 +39,7 @@ const pageSub = computed(() => {
     if (isStudent) return '上报故障，跟踪派单、维修与验收。'
     return '查看工单、派单、维修与验收。'
   }
+  if (route.path === '/admin/users') return '创建账号、启停账号并分配角色。'
   if (route.path === '/notifications') return '预约提醒、审批结果与工单状态。'
   return ''
 })
