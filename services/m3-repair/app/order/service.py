@@ -15,6 +15,7 @@ from app.shared.errors import ApiError
 from app.shared.time import now_utc
 
 TERMINAL_STATUSES = {"ACCEPTED", "RATED", "CANCELLED"}
+ESCALATION_PREFIX = "超时未处理:"
 
 
 def _query():
@@ -377,23 +378,25 @@ def process_escalations(
     ).all()
     escalated = 0
     for order in orders:
-        if any(event.event_type == "ESCALATED" for event in order.events):
+        stage = order.status
+        if stage == "REPORTED":
+            reference = order.created_at
+            cutoff = assign_cutoff
+        elif stage == "ASSIGNED":
+            reference = order.assigned_at or order.created_at
+            cutoff = process_cutoff
+        else:
+            reference = order.started_at or order.assigned_at or order.created_at
+            cutoff = process_cutoff
+        if stage in _escalated_stages(db, order) or reference > cutoff:
             continue
-        due = False
-        if order.status == "REPORTED" and order.created_at <= assign_cutoff:
-            due = True
-        elif order.status in {"ASSIGNED", "IN_PROGRESS"}:
-            reference = order.assigned_at or order.started_at or order.created_at
-            due = reference <= process_cutoff
-        if not due:
-            continue
-        _add_event(db, order, "ESCALATED", None, "超时未处理")
+        _add_event(db, order, "ESCALATED", None, f"{ESCALATION_PREFIX}{stage}")
         escalated += 1
         recipients = admin_ids or [order.reporter_id]
         for recipient_id in recipients:
             _notify(
                 notification,
-                f"repair-{order.id}-escalated-{recipient_id}",
+                f"repair-{order.id}-escalated-{stage}-{recipient_id}",
                 recipient_id,
                 "REPAIR_UPDATE",
                 order.id,
@@ -404,6 +407,24 @@ def process_escalations(
     return escalated
 
 
+def _escalated_stages(db: Session, order: RepairOrder) -> set[str]:
+    notes = db.scalars(
+        select(RepairEvent.note).where(
+            RepairEvent.order_id == order.id,
+            RepairEvent.event_type == "ESCALATED",
+        )
+    ).all()
+    stages: set[str] = set()
+    for note in notes:
+        value = note or ""
+        if value.startswith(ESCALATION_PREFIX):
+            stages.add(value.removeprefix(ESCALATION_PREFIX))
+        elif value == "超时未处理":
+            # 兼容旧数据：旧事件没有阶段信息，按待派单阶段处理。
+            stages.add("REPORTED")
+    return stages
+
+
 def _add_event(
     db: Session,
     order: RepairOrder,
@@ -411,14 +432,13 @@ def _add_event(
     actor_id: int | None,
     note: str | None = None,
 ) -> None:
-    db.add(
-        RepairEvent(
-            order_id=order.id,
-            event_type=event_type,
-            actor_id=actor_id,
-            note=note,
-        )
+    event = RepairEvent(
+        order_id=order.id,
+        event_type=event_type,
+        actor_id=actor_id,
+        note=note,
     )
+    db.add(event)
 
 
 def _emit_audit(

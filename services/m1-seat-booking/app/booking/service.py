@@ -13,7 +13,14 @@ from app.d_client import DClient
 from app.shared.config import get_settings
 from app.shared.deps import UserContext
 from app.shared.errors import ApiError
-from app.shared.time import is_open, is_whole_hour, now_utc, to_business, to_utc_naive
+from app.shared.time import (
+    is_open,
+    is_whole_hour,
+    now_utc,
+    open_minutes_between,
+    to_business,
+    to_utc_naive,
+)
 
 if TYPE_CHECKING:
     from app.audit_client import AuditClient
@@ -258,17 +265,64 @@ def get_checkin_code(db: Session, space_id: int) -> CheckinCode:
     return code
 
 
+def _overlap_minutes(
+    start: datetime,
+    end: datetime,
+    range_start: datetime,
+    range_end: datetime,
+) -> float:
+    overlap_start = max(start, range_start)
+    overlap_end = min(end, range_end)
+    if overlap_end <= overlap_start:
+        return 0.0
+    return (overlap_end - overlap_start).total_seconds() / 60
+
+
+def _utilization(booked_minutes: float, seat_count: int, open_minutes: int) -> float:
+    capacity = seat_count * open_minutes
+    if capacity <= 0:
+        return 0.0
+    return round(min(booked_minutes / capacity, 1.0), 4)
+
+
+def _open_minutes_by_space(
+    user: UserContext,
+    client: DClient,
+    space_ids: set[int],
+    start: datetime,
+    end: datetime,
+) -> dict[int, int]:
+    return {
+        space_id: open_minutes_between(client.get_open_rules(user.token, space_id), start, end)
+        for space_id in space_ids
+    }
+
+
+def _seat_counts_by_space(
+    user: UserContext,
+    client: DClient,
+    space_ids: set[int],
+) -> dict[int, int]:
+    counts: dict[int, int] = {}
+    for space_id in space_ids:
+        seats = client.list_seats(user.token, space_id).get("items", [])
+        counts[space_id] = sum(1 for seat in seats if seat.get("status") == "ENABLED")
+    return counts
+
+
 def space_stats(
     db: Session,
+    user: UserContext,
+    client: DClient,
     start_at: datetime,
     end_at: datetime,
-) -> list[dict[str, int]]:
+) -> list[dict[str, Any]]:
     start = to_utc_naive(start_at)
     end = to_utc_naive(end_at)
     booking_rows = db.execute(
         select(Booking.space_id, func.count(Booking.id))
         .where(
-            Booking.start_at >= start,
+            Booking.end_at > start,
             Booking.start_at < end,
             Booking.status != "CANCELLED",
         )
@@ -277,32 +331,54 @@ def space_stats(
     violation_rows = db.execute(
         select(Booking.space_id, func.count(Violation.id))
         .join(Booking, Violation.booking_id == Booking.id)
-        .where(Booking.start_at >= start, Booking.start_at < end)
+        .where(Booking.end_at > start, Booking.start_at < end)
         .group_by(Booking.space_id)
+    ).all()
+    booked_rows = db.execute(
+        select(Booking.space_id, Booking.start_at, Booking.end_at).where(
+            Booking.end_at > start,
+            Booking.start_at < end,
+            Booking.status != "CANCELLED",
+        )
     ).all()
     bookings = {space_id: count for space_id, count in booking_rows}
     violations = {space_id: count for space_id, count in violation_rows}
+    booked_minutes: dict[int, float] = {}
+    for space_id, booking_start, booking_end in booked_rows:
+        booked_minutes[space_id] = booked_minutes.get(space_id, 0.0) + _overlap_minutes(
+            booking_start, booking_end, start, end
+        )
+    space_ids = set(bookings) | set(violations) | set(booked_minutes)
+    seat_counts = _seat_counts_by_space(user, client, space_ids)
+    open_minutes = _open_minutes_by_space(user, client, space_ids, start, end)
     return [
         {
             "space_id": space_id,
             "bookings": bookings.get(space_id, 0),
             "violations": violations.get(space_id, 0),
+            "utilization": _utilization(
+                booked_minutes.get(space_id, 0.0),
+                seat_counts.get(space_id, 0),
+                open_minutes.get(space_id, 0),
+            ),
         }
-        for space_id in sorted(set(bookings) | set(violations))
+        for space_id in sorted(space_ids)
     ]
 
 
 def seat_stats(
     db: Session,
+    user: UserContext,
+    client: DClient,
     start_at: datetime,
     end_at: datetime,
-) -> list[dict[str, int]]:
+) -> list[dict[str, Any]]:
     start = to_utc_naive(start_at)
     end = to_utc_naive(end_at)
     booking_rows = db.execute(
         select(Booking.seat_id, Booking.space_id, func.count(Booking.id))
         .where(
-            Booking.start_at >= start,
+            Booking.end_at > start,
             Booking.start_at < end,
             Booking.status != "CANCELLED",
         )
@@ -311,8 +387,20 @@ def seat_stats(
     violation_rows = db.execute(
         select(Booking.seat_id, Booking.space_id, func.count(Violation.id))
         .join(Booking, Violation.booking_id == Booking.id)
-        .where(Booking.start_at >= start, Booking.start_at < end)
+        .where(Booking.end_at > start, Booking.start_at < end)
         .group_by(Booking.seat_id, Booking.space_id)
+    ).all()
+    booked_rows = db.execute(
+        select(
+            Booking.seat_id,
+            Booking.space_id,
+            Booking.start_at,
+            Booking.end_at,
+        ).where(
+            Booking.end_at > start,
+            Booking.start_at < end,
+            Booking.status != "CANCELLED",
+        )
     ).all()
     bookings = {
         (seat_id, space_id): count for seat_id, space_id, count in booking_rows
@@ -320,14 +408,28 @@ def seat_stats(
     violations = {
         (seat_id, space_id): count for seat_id, space_id, count in violation_rows
     }
+    booked_minutes: dict[tuple[int, int], float] = {}
+    for seat_id, space_id, booking_start, booking_end in booked_rows:
+        key = (seat_id, space_id)
+        booked_minutes[key] = booked_minutes.get(key, 0.0) + _overlap_minutes(
+            booking_start, booking_end, start, end
+        )
+    keys = set(bookings) | set(violations) | set(booked_minutes)
+    space_ids = {space_id for _, space_id in keys}
+    open_minutes = _open_minutes_by_space(user, client, space_ids, start, end)
     return [
         {
             "seat_id": seat_id,
             "space_id": space_id,
             "bookings": bookings.get((seat_id, space_id), 0),
             "violations": violations.get((seat_id, space_id), 0),
+            "utilization": _utilization(
+                booked_minutes.get((seat_id, space_id), 0.0),
+                1,
+                open_minutes.get(space_id, 0),
+            ),
         }
-        for seat_id, space_id in sorted(set(bookings) | set(violations))
+        for seat_id, space_id in sorted(keys)
     ]
 
 

@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.order.models import RepairOrder
+from app.order.models import RepairEvent, RepairOrder
 from app.order.service import process_escalations
 from app.shared.time import now_utc
 from tests.helpers import auth, order_payload
@@ -264,6 +264,53 @@ def test_escalation_notifies_super_admin(client, db, fake_d, fake_notification):
     assert "ESCALATED" in event_types
     assert fake_notification.sent[0]["type"] == "REPAIR_UPDATE"
     assert fake_notification.sent[0]["recipient_id"] == 3
+
+
+def test_escalation_is_per_stage(client, db, fake_d, fake_notification):
+    order = _create(client)
+    row = db.scalar(select(RepairOrder).where(RepairOrder.id == order["id"]))
+    assert row is not None
+
+    row.created_at = now_utc() - timedelta(hours=48)
+    db.commit()
+    assert process_escalations(db, notification=fake_notification, d_client=fake_d) == 1
+    assert process_escalations(db, notification=fake_notification, d_client=fake_d) == 0
+
+    _assign(client, order["id"])
+    db.refresh(row)
+    row.assigned_at = now_utc() - timedelta(hours=49)
+    db.commit()
+    assert process_escalations(db, notification=fake_notification, d_client=fake_d) == 1
+    assert process_escalations(db, notification=fake_notification, d_client=fake_d) == 0
+
+    started = client.post(
+        f"/api/v1/orders/{order['id']}/start",
+        headers=auth("staff-token"),
+    )
+    assert started.status_code == 200
+    db.refresh(row)
+    row.started_at = now_utc() - timedelta(hours=49)
+    db.commit()
+    assert process_escalations(db, notification=fake_notification, d_client=fake_d) == 1
+    assert process_escalations(db, notification=fake_notification, d_client=fake_d) == 0
+
+    notes = sorted(
+        event.note
+        for event in db.scalars(
+            select(RepairEvent).where(RepairEvent.order_id == order["id"])
+        ).all()
+        if event.event_type == "ESCALATED"
+    )
+    admin_notifications = [
+        item for item in fake_notification.sent if item["recipient_id"] == 3
+    ]
+    assert notes == [
+        "超时未处理:ASSIGNED",
+        "超时未处理:IN_PROGRESS",
+        "超时未处理:REPORTED",
+    ]
+    assert len(admin_notifications) == 3
+    assert len({item["event_id"] for item in admin_notifications}) == 3
 
 
 def test_other_student_cannot_accept(client):

@@ -76,8 +76,25 @@ class DClient:
         space_id: int,
         socket_type: str | None = None,
     ) -> dict[str, Any]:
-        params = {"socket_type": socket_type} if socket_type else None
-        return self._get(f"/api/v1/spaces/{space_id}/seats", token, params)
+        items: list[dict[str, Any]] = []
+        page = 1
+        while True:
+            params: dict[str, Any] = {"page": page, "page_size": 100}
+            if socket_type:
+                params["socket_type"] = socket_type
+            data = self._get(f"/api/v1/spaces/{space_id}/seats", token, params)
+            page_items = data.get("items", [])
+            items.extend(page_items)
+            total = int(data.get("total", len(items)))
+            if not page_items or len(items) >= total:
+                break
+            page += 1
+        return {
+            "items": items,
+            "page": 1,
+            "page_size": len(items) or 1,
+            "total": len(items),
+        }
 
     def get_seat(self, token: str, seat_id: int) -> dict[str, Any]:
         return self._get(f"/api/v1/seats/{seat_id}", token)

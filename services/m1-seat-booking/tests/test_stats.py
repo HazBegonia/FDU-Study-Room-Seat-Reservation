@@ -50,4 +50,23 @@ def test_seat_stats_groups_by_seat(client):
     seats = {item["seat_id"]: item for item in response.json()["seats"]}
     assert seats[101]["bookings"] == 1
     assert seats[102]["bookings"] == 1
+    assert seats[101]["utilization"] == 1.0
+    assert seats[102]["utilization"] == 1.0
     assert forbidden.status_code == 403
+
+
+def test_space_utilization_counts_booked_seat_hours(client):
+    start, end = _slot(days=5)
+
+    assert _book(client, 101, start, end).status_code == 201
+
+    response = client.get(
+        "/api/v1/admin/stats",
+        headers=auth("room-admin-token"),
+        params={"from": start, "to": end},
+    )
+
+    assert response.status_code == 200
+    spaces = {item["space_id"]: item for item in response.json()["spaces"]}
+    assert spaces[1]["bookings"] == 1
+    assert spaces[1]["utilization"] == 0.5

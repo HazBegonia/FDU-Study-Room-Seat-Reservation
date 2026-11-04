@@ -525,11 +525,16 @@ components:
           type: array
           items:
             type: object
-            required: [space_id, bookings, violations]
+            required: [space_id, bookings, violations, utilization]
             properties:
               space_id: {type: integer}
               bookings: {type: integer}
               violations: {type: integer}
+              utilization:
+                type: number
+                minimum: 0
+                maximum: 1
+                description: 已预约座位小时数 ÷（启用座位数 × 区间开放小时数）
     SeatStatsOut:
       type: object
       required: [from, to, seats]
@@ -540,12 +545,17 @@ components:
           type: array
           items:
             type: object
-            required: [seat_id, space_id, bookings, violations]
+            required: [seat_id, space_id, bookings, violations, utilization]
             properties:
               seat_id: {type: integer}
               space_id: {type: integer}
               bookings: {type: integer}
               violations: {type: integer}
+              utilization:
+                type: number
+                minimum: 0
+                maximum: 1
+                description: 该座位已预约小时数 ÷ 区间开放小时数
     RestrictionRequest:
       type: object
       required: [source, source_ref, scope_type, scope_id]

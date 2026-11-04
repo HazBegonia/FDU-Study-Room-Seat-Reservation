@@ -81,6 +81,7 @@ class SpaceStats(BaseModel):
     space_id: int
     bookings: int
     violations: int
+    utilization: float = Field(ge=0, le=1)
 
 
 class StatsOut(BaseModel):
@@ -94,6 +95,7 @@ class SeatStats(BaseModel):
     space_id: int
     bookings: int
     violations: int
+    utilization: float = Field(ge=0, le=1)
 
 
 class SeatStatsOut(BaseModel):

@@ -78,9 +78,17 @@ const canViewStats = computed(
     auth.roles.has('super_admin'),
 )
 
-const stats = ref<Array<{ space_id: number; bookings: number; violations: number }>>([])
+const stats = ref<
+  Array<{ space_id: number; bookings: number; violations: number; utilization: number }>
+>([])
 const seatStats = ref<
-  Array<{ seat_id: number; space_id: number; bookings: number; violations: number }>
+  Array<{
+    seat_id: number
+    space_id: number
+    bookings: number
+    violations: number
+    utilization: number
+  }>
 >([])
 const statsFrom = ref(today())
 const statsTo = ref(today())
@@ -405,6 +413,7 @@ onMounted(async () => {
             <th>空间</th>
             <th>预约数</th>
             <th>违约数</th>
+            <th>使用率</th>
           </tr>
         </thead>
         <tbody>
@@ -412,9 +421,10 @@ onMounted(async () => {
             <td>{{ item.space_id }}</td>
             <td>{{ item.bookings }}</td>
             <td>{{ item.violations }}</td>
+            <td>{{ (item.utilization * 100).toFixed(1) }}%</td>
           </tr>
           <tr v-if="stats.length === 0">
-            <td colspan="3" class="hint">该时段暂无数据</td>
+            <td colspan="4" class="hint">该时段暂无数据</td>
           </tr>
         </tbody>
       </table>
@@ -427,6 +437,7 @@ onMounted(async () => {
             <th>空间</th>
             <th>预约数</th>
             <th>违约数</th>
+            <th>使用率</th>
           </tr>
         </thead>
         <tbody>
@@ -435,9 +446,10 @@ onMounted(async () => {
             <td>{{ item.space_id }}</td>
             <td>{{ item.bookings }}</td>
             <td>{{ item.violations }}</td>
+            <td>{{ (item.utilization * 100).toFixed(1) }}%</td>
           </tr>
           <tr v-if="seatStats.length === 0">
-            <td colspan="4" class="hint">该时段暂无数据</td>
+            <td colspan="5" class="hint">该时段暂无数据</td>
           </tr>
         </tbody>
       </table>

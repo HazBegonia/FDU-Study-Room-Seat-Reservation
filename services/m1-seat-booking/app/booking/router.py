@@ -211,10 +211,11 @@ def get_checkin_code_endpoint(
 def stats_endpoint(
     from_at: datetime = Query(..., alias="from"),
     to_at: datetime = Query(..., alias="to"),
-    _user: UserContext = Depends(require_permission("m1.stats.read")),
+    user: UserContext = Depends(require_permission("m1.stats.read")),
+    client: DClient = Depends(get_d_client),
     db: Session = Depends(get_db),
 ) -> StatsOut:
-    rows = space_stats(db, from_at, to_at)
+    rows = space_stats(db, user, client, from_at, to_at)
     return StatsOut(
         from_at=from_at,
         to_at=to_at,
@@ -230,10 +231,11 @@ def stats_endpoint(
 def seat_stats_endpoint(
     from_at: datetime = Query(..., alias="from"),
     to_at: datetime = Query(..., alias="to"),
-    _user: UserContext = Depends(require_permission("m1.stats.read")),
+    user: UserContext = Depends(require_permission("m1.stats.read")),
+    client: DClient = Depends(get_d_client),
     db: Session = Depends(get_db),
 ) -> SeatStatsOut:
-    rows = seat_stats(db, from_at, to_at)
+    rows = seat_stats(db, user, client, from_at, to_at)
     return SeatStatsOut(
         from_at=from_at,
         to_at=to_at,
