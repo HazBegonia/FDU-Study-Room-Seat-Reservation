@@ -107,9 +107,17 @@ def main() -> None:
     if [item["source"] for item in blocked["active_restrictions"]] != ["M2_ROOM"]:
         fail("M2 source not recorded")
 
-    cancelled = httpx.post(
+    student_cancel = httpx.post(
         f"{M2_URL}/api/v1/applications/{application.json()['id']}/cancel",
         headers=auth(student),
+        timeout=10,
+    )
+    if student_cancel.status_code != 403:
+        fail("applicant should not cancel an approved application")
+
+    cancelled = httpx.post(
+        f"{M2_URL}/api/v1/applications/{application.json()['id']}/cancel",
+        headers=auth(room_admin),
         timeout=10,
     )
     if cancelled.status_code != 200 or availability(start, end)["available"] is not True:

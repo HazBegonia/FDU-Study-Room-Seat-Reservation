@@ -41,7 +41,9 @@ def test_m2_approval_blocks_seats_and_cancel_restores(stack: Stack):
     assert seats.status_code == 200
     assert seats.json()["total"] == 0
 
-    cancelled = cancel_application(stack, student, application["id"])
+    forbidden = cancel_application(stack, student, application["id"])
+    assert forbidden.status_code == 403
+    cancelled = cancel_application(stack, room_admin, application["id"])
     assert cancelled.status_code == 200
     assert availability(stack, 1, start, end)["available"] is True
 
