@@ -77,7 +77,7 @@ npm run dev
 │   └── ethics/                   # 开发过程中的工程伦理记录
 ├── raw/
 │   └── course/                   # 课程任务书等原始材料
-├── spec/                         # 正式需求、接口契约和架构决策
+├── spec/                         # 正式需求、接口契约、数据库结构与架构决策
 │   ├── requirements/
 │   │   ├── m1/
 │   │   ├── m2/
@@ -92,6 +92,7 @@ npm run dev
 │   │       ├── catalog/          # 空间与座位主数据契约
 │   │       ├── notification/     # 通知契约
 │   │       └── audit/            # 审计契约
+│   ├── schema/                   # 数据库表结构说明，按模块/子域拆分
 │   └── decisions/               # 架构决策记录（ADR）
 ├── openspec/
 │   ├── config.yaml              # OpenSpec 项目上下文与规则
@@ -142,7 +143,8 @@ npm run dev
 
 ## 文件放置约定
 
-- `docs/` 保存设计讨论、草案和汇报材料；经评审的需求、API 契约与 ADR 放入 `spec/`。
+- `docs/` 保存设计讨论、草案和汇报材料；经评审的需求、API 契约、数据库结构与 ADR 放入 `spec/`。
+- `spec/schema/` 保存与当前 Alembic 迁移和模型一致的数据库结构说明；结构变更时同步更新。
 - `openspec/changes/` 管理具体变更的规划与任务，能力规格通过需求编号关联 `spec/`，不自行替代正式基线。
 - 后端代码放入对应 `services/<模块>/app/`，模块测试放 `services/<模块>/tests/`；前端业务代码放入 `web/src/modules/`。D 按四个子域组织，作为单个服务部署。
 - 模块单元测试靠近被测代码；根目录 `tests/` 用于跨模块集成、端到端验证及共享测试数据。
