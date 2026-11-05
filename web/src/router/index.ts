@@ -2,12 +2,14 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { allowedModules, homePath, type ModuleKey } from '../lib/access'
 import { useAuthStore } from '../stores/auth'
+import CatalogView from '../views/CatalogView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import LoginView from '../views/LoginView.vue'
 import M1View from '../views/M1View.vue'
 import M2View from '../views/M2View.vue'
 import M3View from '../views/M3View.vue'
 import NotificationsView from '../views/NotificationsView.vue'
+import RolesView from '../views/RolesView.vue'
 import UsersView from '../views/UsersView.vue'
 
 const router = createRouter({
@@ -20,6 +22,8 @@ const router = createRouter({
     { path: '/m2', component: M2View, meta: { module: 'm2' } },
     { path: '/m3', component: M3View, meta: { module: 'm3' } },
     { path: '/admin/users', component: UsersView, meta: { module: 'users' } },
+    { path: '/admin/catalog', component: CatalogView, meta: { module: 'catalog' } },
+    { path: '/admin/roles', component: RolesView, meta: { module: 'roles' } },
     {
       path: '/notifications',
       component: NotificationsView,

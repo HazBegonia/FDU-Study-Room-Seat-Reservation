@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { allowedModules, MODULES } from './lib/access'
+import { roleLabel } from './lib/roles'
 import { useAuthStore } from './stores/auth'
 
 const auth = useAuthStore()
@@ -16,6 +17,8 @@ const pageTitle = computed(() => {
     '/m2': '整教室申请',
     '/m3': '物业报修',
     '/admin/users': '账号管理',
+    '/admin/catalog': '空间配置',
+    '/admin/roles': '角色权限',
     '/notifications': '通知',
   }
   return titles[route.path] ?? '校园资源服务'
@@ -40,6 +43,8 @@ const pageSub = computed(() => {
     return '查看工单、派单、维修与验收。'
   }
   if (route.path === '/admin/users') return '创建账号、启停账号并分配角色。'
+  if (route.path === '/admin/catalog') return '维护自习室、座位和开放时间。'
+  if (route.path === '/admin/roles') return '创建角色并调整权限点。'
   if (route.path === '/notifications') return '预约提醒、审批结果与工单状态。'
   return ''
 })
@@ -47,8 +52,9 @@ const pageSub = computed(() => {
 const userLabel = computed(() => {
   const user = auth.user
   if (!user) return '用户'
-  const role = user.roles[0]?.name
-  return role ? `${user.display_name} · ${role}` : user.display_name
+  const role = user.roles[0]
+  if (!role) return user.display_name
+  return `${user.display_name} · ${roleLabel(role.code, role.name)}`
 })
 
 const navModules = computed(() =>

@@ -2,14 +2,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import { dApi, errorMessage } from '../lib/http'
+import { roleLabel } from '../lib/roles'
 import { useAuthStore } from '../stores/auth'
 
 interface RoleSummary {
   id: number
   code: string
   name: string
-  scope_type: string
-  scope_id: number | null
 }
 
 interface User {
@@ -27,9 +26,16 @@ interface Role {
   name: string
 }
 
+interface Department {
+  id: number
+  code: string
+  name: string
+}
+
 const auth = useAuthStore()
 const users = ref<User[]>([])
 const roles = ref<Role[]>([])
+const departments = ref<Department[]>([])
 const error = ref('')
 const message = ref('')
 
@@ -43,8 +49,6 @@ const createForm = reactive({
 const assignForm = reactive({
   userId: '',
   roleId: '',
-  scopeType: 'global',
-  scopeId: '',
 })
 
 const currentUserId = computed(() => auth.user?.id)
@@ -69,9 +73,26 @@ async function loadRoles() {
   }
 }
 
+async function loadDepartments() {
+  try {
+    const response = await dApi.get('/api/v1/departments')
+    departments.value = response.data
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
 onMounted(async () => {
-  await Promise.all([loadUsers(), loadRoles()])
+  await Promise.all([loadUsers(), loadRoles(), loadDepartments()])
 })
+
+function departmentName(departmentId: number | null) {
+  if (departmentId === null) return '-'
+  return (
+    departments.value.find((item) => item.id === departmentId)?.name ??
+    `院系 ${departmentId}`
+  )
+}
 
 async function createUser() {
   error.value = ''
@@ -130,34 +151,19 @@ async function assignRole() {
     error.value = '请选择用户和角色'
     return
   }
-  if (assignForm.scopeType !== 'global' && !assignForm.scopeId) {
-    error.value = '院系或空间范围需要填写对应 ID'
-    return
-  }
   try {
     await dApi.post(`/api/v1/users/${assignForm.userId}/roles`, {
       role_id: Number(assignForm.roleId),
-      scope_type: assignForm.scopeType,
-      scope_id:
-        assignForm.scopeType === 'global'
-          ? null
-          : Number(assignForm.scopeId),
+      scope_type: 'global',
+      scope_id: null,
     })
     message.value = '角色已分配'
     assignForm.userId = ''
     assignForm.roleId = ''
-    assignForm.scopeType = 'global'
-    assignForm.scopeId = ''
     await loadUsers()
   } catch (err) {
     error.value = errorMessage(err)
   }
-}
-
-function scopeLabel(role: RoleSummary) {
-  if (role.scope_type === 'global') return '全局'
-  if (role.scope_type === 'department') return `院系 ${role.scope_id ?? '-'}`
-  return `空间 ${role.scope_id ?? '-'}`
 }
 </script>
 
@@ -186,8 +192,17 @@ function scopeLabel(role: RoleSummary) {
         <input v-model="createForm.displayName" placeholder="例如：张三" />
       </label>
       <label class="field">
-        院系 ID（可选）
-        <input v-model="createForm.departmentId" type="number" min="1" placeholder="留空表示不指定" />
+        院系（可选）
+        <select v-model="createForm.departmentId">
+          <option value="">不指定</option>
+          <option
+            v-for="department in departments"
+            :key="department.id"
+            :value="String(department.id)"
+          >
+            {{ department.name }}
+          </option>
+        </select>
       </label>
       <button @click="createUser">创建账号</button>
     </div>
@@ -211,25 +226,15 @@ function scopeLabel(role: RoleSummary) {
         <select v-model="assignForm.roleId">
           <option value="">选择角色</option>
           <option v-for="role in roles" :key="role.id" :value="String(role.id)">
-            {{ role.name }}（{{ role.code }}）
+            {{ roleLabel(role.code, role.name) }}（{{ role.code }}）
           </option>
         </select>
       </label>
-      <label class="field">
-        范围
-        <select v-model="assignForm.scopeType">
-          <option value="global">全局</option>
-          <option value="department">院系</option>
-          <option value="space">空间</option>
-        </select>
-      </label>
-      <label v-if="assignForm.scopeType !== 'global'" class="field">
-        范围 ID
-        <input v-model="assignForm.scopeId" type="number" min="1" placeholder="院系或空间 ID" />
-      </label>
       <button @click="assignRole">分配角色</button>
     </div>
-    <p class="hint">全局范围无需填写 ID；院系/空间范围需要填写对应主数据 ID。</p>
+    <p class="hint">
+      所有角色统一使用全局范围。教室管理员统一负责自习室和整教室申请，不区分“自习室管理员”和“教室管理员”。
+    </p>
   </div>
 
   <div class="card">
@@ -240,7 +245,7 @@ function scopeLabel(role: RoleSummary) {
         <tr>
           <th>ID</th>
           <th>账号</th>
-          <th>院系 ID</th>
+          <th>院系</th>
           <th>状态</th>
           <th>角色</th>
           <th>操作</th>
@@ -253,7 +258,7 @@ function scopeLabel(role: RoleSummary) {
             <strong>{{ user.display_name }}</strong>
             <div class="hint">{{ user.username }}</div>
           </td>
-          <td>{{ user.department_id ?? '-' }}</td>
+          <td>{{ departmentName(user.department_id) }}</td>
           <td>
             <span
               class="badge"
@@ -264,11 +269,11 @@ function scopeLabel(role: RoleSummary) {
           </td>
           <td>
             <span
-              v-for="role in user.roles"
-              :key="`${role.id}-${role.scope_type}-${role.scope_id}`"
+              v-for="(role, index) in user.roles"
+              :key="`${role.id}-${index}`"
               class="badge"
             >
-              {{ role.name }} · {{ scopeLabel(role) }}
+              {{ roleLabel(role.code, role.name) }}
             </span>
             <span v-if="user.roles.length === 0" class="hint">未分配</span>
           </td>
