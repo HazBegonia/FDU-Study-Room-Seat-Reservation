@@ -8,22 +8,18 @@
 
 ### 方式一：Docker（推荐）
 
-要求：Docker Desktop（Windows 需要 WSL2）、Node.js 22。
+要求：Docker Desktop（Windows 需要 WSL2）。
 
 ```bash
 git clone https://github.com/HazBegonia/FDU-Study-Room-Seat-Reservation.git
 cd FDU-Study-Room-Seat-Reservation
 
 docker compose -f deploy/docker/docker-compose.yml up -d --build
-
-cd web
-npm ci
-npm run dev
 ```
 
-打开 http://localhost:5173。
+打开 http://localhost:5173。前端、四个后端和 MySQL 都由 Compose 启动。
 
-Compose 会自动创建四个数据库、执行迁移和 D 的种子。
+Compose 会自动创建四个数据库、执行迁移和 D 的种子，并构建前端静态文件。
 详细说明见 [deploy/docker/README.md](deploy/docker/README.md)。
 
 如果本机 3306 端口已被 MySQL 占用，先停止本机 MySQL，或把 compose 的端口改成 `3307:3306`。

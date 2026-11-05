@@ -156,7 +156,7 @@ jobs:
         run: docker compose -f deploy/docker/docker-compose.yml up -d --build
       - name: Wait for health
         run: |
-          for port in 8000 8001 8002 8003; do
+          for port in 8000 8001 8002 8003 5173; do
             healthy=0
             for attempt in $(seq 1 90); do
               if curl -fsS "http://127.0.0.1:${port}/health" >/dev/null 2>&1; then

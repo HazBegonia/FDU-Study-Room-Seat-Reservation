@@ -112,5 +112,19 @@ services:
     ports:
       - "8003:8003"
 
+  web:
+    build:
+      context: ../../web
+      dockerfile: Dockerfile
+    container_name: campus-web
+    restart: unless-stopped
+    depends_on:
+      - d-common
+      - m1-seat-booking
+      - m2-room-booking
+      - m3-repair
+    ports:
+      - "5173:80"
+
 volumes:
   mysql_data:

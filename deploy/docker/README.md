@@ -1,6 +1,6 @@
 # Docker Compose
 
-一条命令启动 MySQL、D、M1、M2、M3：
+一条命令启动 MySQL、D、M1、M2、M3 和前端：
 
 ```bash
 docker compose -f deploy/docker/docker-compose.yml up -d --build
@@ -15,13 +15,9 @@ docker compose -f deploy/docker/docker-compose.yml up -d --build
 | M1 | 8001 |
 | M2 | 8002 |
 | M3 | 8003 |
+| 前端 | 5173 |
 
-前端仍单独启动：
-
-```bash
-cd web
-npm run dev
-```
+前端由 nginx 提供静态文件，并把 `/svc/*` 反向代理到四个后端。打开 http://localhost:5173 即可使用，不需要另外运行 `npm run dev`。
 
 查看日志：
 
