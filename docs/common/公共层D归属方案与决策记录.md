@@ -1,11 +1,12 @@
 # 公共层 D 归属方案与决策记录
 
-状态：已确认（2026-10-29 第一次 Review），具体承担人待填。
+状态：已确认（2026-10-29 第一次 Review；2026-11-05 按 6 人 3 组更新），各组具体成员由组内分工确认后补入。
 
 ## 决策
 
 - D 作为一个服务部署，代码在 `services/d-common`。
 - 内部按四个子域拆分，每个子域有独立目录、公开接口和数据所有权。
+- 项目组由 6 人组成，分为 M1、M2、M3 三个模块组，每组 2 人。
 - 归属：
 
 | 子域 | 负责模块组 | 主要职责 |
@@ -21,12 +22,13 @@
 - 业务模块只能调用 D 的公开接口，不能访问 D 的数据库。
 - D 只提供可信身份、基础资料、通知与审计，不判断资源是否可约，不取消预约，不产生违约。
 - 主数据启停与业务动态限制分离：D 的 `status` 表示行政启用，M1 的座位限制表示预约/审批/维修造成的占用。
+- D 是单个部署单元；`main.py`、`shared/`、`pyproject.toml`、迁移目录和共享契约由相关模块组共同维护，共享文件变更需要受影响组评审。
 
 ## 数据所有权
 
 | 子域 | 表 |
 |---|---|
-| identity | `departments`、`users`、`roles`、`permissions`、`role_permissions`、`user_roles`、`sessions` |
+| identity | `departments`、`users`、`roles`、`permissions`、`role_permissions`、`user_roles`、`user_sessions` |
 | catalog | `spaces`、`seats`、`space_open_rules`、`space_open_exceptions` |
 | notification | `notifications`、`notification_attempts` |
 | audit | `audit_events` |
@@ -34,10 +36,10 @@
 ## 候选方案与理由
 
 - 四个独立服务：隔离更强，但部署、联调和故障定位成本高。
-- 单服务四子域（采用）：减少部署单元，适合两人团队；用目录、接口和数据库账号限制边界。
+- 单服务四子域（采用）：减少部署单元，适合 6 人、3 个模块组的团队；用目录、接口和数据库账号限制边界。
 
 ## 后果
 
 - 单服务共用发布与故障边界，公共层故障会影响所有模块。
 - 子域内部变更不影响其他子域，公开接口变更需要相关模块组共同确认。
-- 具体承担人待团队确认后补入本文档。
+- 各组具体成员由组内分工确认后补入本文档。
