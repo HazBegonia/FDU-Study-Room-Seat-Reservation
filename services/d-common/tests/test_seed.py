@@ -21,6 +21,26 @@ def test_seed_is_idempotent(db):
     assert _counts(db) == before
 
 
+def test_seed_removes_legacy_manager_role_and_user(db):
+    role = Role(code="manager", name="管理员")
+    db.add(role)
+    db.flush()
+    user = User(
+        username="manager1",
+        password_hash="not-a-real-hash",
+        display_name="自习室管理员",
+    )
+    db.add(user)
+    db.flush()
+    db.add(UserRole(user_id=user.id, role_id=role.id, scope_type="global"))
+    db.commit()
+
+    seed(db)
+
+    assert db.scalar(select(Role.id).where(Role.code == "manager")) is None
+    assert db.scalar(select(User.id).where(User.username == "manager1")) is None
+
+
 def test_seeded_room_admin_has_global_scope(db):
     user = db.scalar(select(User).where(User.username == "roomadmin1"))
     assert user is not None

@@ -44,6 +44,7 @@ SEATS = {
     1: [
         {"id": 101, "space_id": 1, "code": "A-01", "socket_types": ["fixed"], "status": "ENABLED"},
         {"id": 102, "space_id": 1, "code": "A-02", "socket_types": ["rail"], "status": "ENABLED"},
+        {"id": 103, "space_id": 1, "code": "A-03", "socket_types": [], "status": "ENABLED"},
     ],
     2: [
         {"id": 201, "space_id": 2, "code": "B-01", "socket_types": ["fixed"], "status": "ENABLED"},
@@ -130,11 +131,14 @@ class FakeDClient:
         space_id: int,
         socket_type: str | None = None,
     ) -> dict[str, Any]:
-        items = [
-            seat
-            for seat in SEATS[space_id]
-            if socket_type is None or socket_type in seat["socket_types"]
-        ]
+        if socket_type == "ordinary":
+            items = [seat for seat in SEATS[space_id] if not seat["socket_types"]]
+        else:
+            items = [
+                seat
+                for seat in SEATS[space_id]
+                if socket_type is None or socket_type in seat["socket_types"]
+            ]
         return {"items": items, "page": 1, "page_size": 20, "total": len(items)}
 
     def get_seat(self, token: str, seat_id: int) -> dict[str, Any]:

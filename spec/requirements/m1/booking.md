@@ -24,6 +24,7 @@ source: docs/m1/需求草案.md
 **规则**
 
 - 可按院系、开放时间、插座类型筛选。
+- 普通座位（没有任何插座标记）作为一个独立筛选条件。
 - 只返回基础状态启用、且目标时段没有生效限制的座位。
 - 分页返回，默认每页 20 条，最大 100 条。
 
@@ -32,6 +33,7 @@ source: docs/m1/需求草案.md
 - Given 座位属于院系 X，When 院系 Y 的学生筛选院系 X，Then 不返回该座位。
 - Given 座位在目标时段存在 `M3_REPAIR` 限制，When 学生搜索该时段，Then 该座位不出现在结果中。
 - Given 座位只有移动导轨插座，When 学生筛选固定插座，Then 不返回该座位。
+- Given 座位没有任何插座标记，When 学生筛选普通座位，Then 返回该座位。
 
 **关联 API**：`GET /api/v1/spaces`、`GET /api/v1/spaces/{space_id}/seats`
 

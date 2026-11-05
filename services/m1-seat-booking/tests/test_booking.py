@@ -36,11 +36,17 @@ def test_list_bookable_seats_and_socket_filter(client):
         params={**params, "socket_type": "rail"},
         headers=auth("student-token"),
     )
+    ordinary_seats = client.get(
+        "/api/v1/spaces/1/seats",
+        params={**params, "socket_type": "ordinary"},
+        headers=auth("student-token"),
+    )
 
     assert all_seats.status_code == 200
-    assert all_seats.json()["total"] == 2
+    assert all_seats.json()["total"] == 3
     assert rail_seats.json()["total"] == 1
     assert rail_seats.json()["items"][0]["code"] == "A-02"
+    assert [item["code"] for item in ordinary_seats.json()["items"]] == ["A-03"]
 
 
 def test_create_booking_then_conflict(client):
@@ -137,10 +143,10 @@ def test_cancel_releases_the_seat(client):
         headers=auth("student-token"),
     )
 
-    assert during.json()["total"] == 1
+    assert during.json()["total"] == 2
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "CANCELLED"
-    assert after.json()["total"] == 2
+    assert after.json()["total"] == 3
 
 
 def test_availability_reports_existing_bookings(client):

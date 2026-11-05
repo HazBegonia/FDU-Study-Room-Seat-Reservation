@@ -69,4 +69,4 @@ def test_space_utilization_counts_booked_seat_hours(client):
     assert response.status_code == 200
     spaces = {item["space_id"]: item for item in response.json()["spaces"]}
     assert spaces[1]["bookings"] == 1
-    assert spaces[1]["utilization"] == 0.5
+    assert spaces[1]["utilization"] == 0.3333

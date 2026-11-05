@@ -118,6 +118,12 @@ const selectedSeat = computed(
   () => seats.value.find((seat) => seat.id === selectedSeatId.value) ?? null,
 )
 
+function seatTypeText(seat: Seat) {
+  return seat.socket_types.length
+    ? seat.socket_types.map(socketLabel).join(' / ')
+    : '普通座位'
+}
+
 const codeGroups = computed(() => {
   const code = checkinCode.value?.code
   return code ? `${code.slice(0, 3)} ${code.slice(3)}` : ''
@@ -361,6 +367,7 @@ onMounted(async () => {
             <option value="">不限</option>
             <option value="fixed">固定插座</option>
             <option value="rail">移动导轨</option>
+            <option value="ordinary">普通座位</option>
           </select>
         </label>
         <button :disabled="loading || !form.spaceId" @click="searchSeats">搜索</button>
@@ -376,7 +383,7 @@ onMounted(async () => {
           座位号
           <select v-model.number="selectedSeatId">
             <option v-for="seat in seats" :key="seat.id" :value="seat.id">
-              {{ seat.code }}（{{ seat.socket_types.map(socketLabel).join(' / ') || '无插座' }}）
+              {{ seat.code }}（{{ seatTypeText(seat) }}）
             </option>
           </select>
         </label>
@@ -386,9 +393,16 @@ onMounted(async () => {
       <div class="grid">
         <div v-for="seat in seats" :key="seat.id" class="seat">
           <strong>{{ seat.code }}</strong>
-          <span class="hint">
-            {{ seat.socket_types.map(socketLabel).join(' / ') || '无插座' }}
-          </span>
+          <div class="tag-row">
+            <span v-if="seat.socket_types.length === 0" class="badge">普通座位</span>
+            <span
+              v-for="type in seat.socket_types"
+              :key="type"
+              class="badge"
+            >
+              {{ socketLabel(type) }}
+            </span>
+          </div>
           <button @click="book(seat)">预约</button>
         </div>
       </div>

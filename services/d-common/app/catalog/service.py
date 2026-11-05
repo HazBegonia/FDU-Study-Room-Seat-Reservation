@@ -106,9 +106,16 @@ def list_seats(
         db.scalars(select(Seat).where(Seat.space_id == space_id).order_by(Seat.id)).all()
     )
     if socket_type is not None:
-        if socket_type not in SOCKET_TYPES:
-            raise ApiError(422, "INVALID_SOCKET_TYPE", "插座类型只能是 fixed 或 rail")
-        seats = [seat for seat in seats if socket_type in (seat.socket_types or [])]
+        if socket_type == "ordinary":
+            seats = [seat for seat in seats if not (seat.socket_types or [])]
+        elif socket_type in SOCKET_TYPES:
+            seats = [seat for seat in seats if socket_type in (seat.socket_types or [])]
+        else:
+            raise ApiError(
+                422,
+                "INVALID_SOCKET_TYPE",
+                "插座类型只能是 fixed、rail 或 ordinary",
+            )
     total = len(seats)
     start = (page - 1) * page_size
     return seats[start : start + page_size], total

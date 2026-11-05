@@ -329,6 +329,13 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
 .badge.success {
   color: var(--moss);
 }

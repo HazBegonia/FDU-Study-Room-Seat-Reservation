@@ -118,7 +118,8 @@ paths:
           schema: {type: integer}
         - name: socket_type
           in: query
-          schema: {type: string, enum: [fixed, rail]}
+          description: 传 ordinary 时只返回没有插座标记的普通座位
+          schema: {type: string, enum: [fixed, rail, ordinary]}
         - name: page
           in: query
           schema: {type: integer, minimum: 1, default: 1}

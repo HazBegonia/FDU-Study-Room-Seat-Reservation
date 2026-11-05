@@ -1,8 +1,16 @@
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.catalog.models import Seat, Space, SpaceOpenRule
-from app.identity.models import Department, Permission, Role, RolePermission, User, UserRole
+from app.identity.models import (
+    Department,
+    Permission,
+    Role,
+    RolePermission,
+    User,
+    UserRole,
+    UserSession,
+)
 from app.shared.config import get_settings
 from app.shared.db import SessionLocal
 from app.shared.security import hash_password
@@ -76,6 +84,7 @@ ROLE_PERMISSIONS = {
 
 
 def seed(db: Session) -> None:
+    _remove_legacy_manager_role(db)
     permissions = {
         code: _get_or_create_permission(db, code, name, module)
         for code, name, module in PERMISSIONS
@@ -120,9 +129,14 @@ def seed(db: Session) -> None:
         ("A-02", ["fixed", "rail"]),
         ("A-03", ["rail"]),
         ("A-04", ["fixed"]),
+        ("A-05", []),
     ]:
         _get_or_create_seat(db, lib, code, socket_types)
-    for code, socket_types in [("B-01", ["fixed"]), ("B-02", ["rail"])]:
+    for code, socket_types in [
+        ("B-01", ["fixed"]),
+        ("B-02", ["rail"]),
+        ("B-03", []),
+    ]:
         _get_or_create_seat(db, cs, code, socket_types)
 
     for space in (lib, cs):
@@ -140,6 +154,25 @@ def seed(db: Session) -> None:
         room_admin_link.scope_id = None
 
     db.commit()
+
+
+def _remove_legacy_manager_role(db: Session) -> None:
+    """删除早期演示数据中的 manager 角色和 manager1 账号。
+
+    当前统一使用 room_admin（教室管理员），不再保留“自习室管理员”角色。
+    """
+    legacy_role = db.scalar(select(Role).where(Role.code == "manager"))
+    legacy_user = db.scalar(select(User).where(User.username == "manager1"))
+    if legacy_user is not None:
+        db.execute(delete(UserSession).where(UserSession.user_id == legacy_user.id))
+        db.execute(delete(UserRole).where(UserRole.user_id == legacy_user.id))
+        db.execute(delete(User).where(User.id == legacy_user.id))
+    if legacy_role is not None:
+        db.execute(delete(UserRole).where(UserRole.role_id == legacy_role.id))
+        db.execute(
+            delete(RolePermission).where(RolePermission.role_id == legacy_role.id)
+        )
+        db.execute(delete(Role).where(Role.id == legacy_role.id))
 
 
 def _role_name(code: str) -> str:

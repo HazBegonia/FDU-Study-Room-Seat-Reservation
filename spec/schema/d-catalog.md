@@ -45,7 +45,7 @@
 | `id` | BIGINT | 否 | 主键，自增 |
 | `space_id` | BIGINT | 否 | 关联 `spaces.id` |
 | `code` | VARCHAR(64) | 否 | 座位编号 |
-| `socket_types` | JSON | 否 | 插座类型数组，元素为 `fixed` / `rail` |
+| `socket_types` | JSON | 否 | 插座类型数组，元素为 `fixed` / `rail`；空数组表示普通座位 |
 | `status` | VARCHAR(16) | 否 | 应用默认 `ENABLED` |
 | `version` | INTEGER | 否 | 乐观锁版本，应用默认 1 |
 | `created_at` | DATETIME | 否 | 应用默认 UTC 当前时间 |

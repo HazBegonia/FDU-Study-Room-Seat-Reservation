@@ -22,12 +22,14 @@ source: openspec/changes/add-common-layer-foundation/specs/common-space-catalog/
 - 每个空间和座位有全局唯一、不复用的 ID。
 - 座位属于一个有效空间，同一空间内座位编号唯一。
 - 座位可同时具有固定插座和移动导轨插座。
+- 座位可以没有插座标记，表示普通座位。
 - 已有业务引用后不提供物理删除。
 
 **验收标准**
 
 - Given 同一空间重复创建相同座位编号，When 提交，Then 返回 409。
 - Given 座位同时具有两种插座，When 按任一类型筛选，Then 都能找到该座位。
+- Given 座位没有任何插座标记，When 按普通座位筛选，Then 返回该座位。
 - Given 座位已被预约，When 请求删除，Then 拒绝或仅停用。
 
 **关联 API**：`POST /api/v1/spaces/{space_id}/seats`、`GET /api/v1/seats`

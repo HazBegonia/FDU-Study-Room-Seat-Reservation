@@ -54,7 +54,7 @@ def test_list_seats_and_filter_by_socket(client):
         headers=_auth(token),
     )
     assert all_seats.status_code == 200
-    assert all_seats.json()["total"] == 4
+    assert all_seats.json()["total"] == 5
 
     rail_seats = client.get(
         f"/api/v1/spaces/{lib['id']}/seats",
@@ -64,6 +64,14 @@ def test_list_seats_and_filter_by_socket(client):
     assert rail_seats.status_code == 200
     assert rail_seats.json()["total"] == 2
     assert {item["code"] for item in rail_seats.json()["items"]} == {"A-02", "A-03"}
+
+    ordinary_seats = client.get(
+        f"/api/v1/spaces/{lib['id']}/seats",
+        params={"socket_type": "ordinary"},
+        headers=_auth(token),
+    )
+    assert ordinary_seats.status_code == 200
+    assert [item["code"] for item in ordinary_seats.json()["items"]] == ["A-05"]
 
 
 def test_student_cannot_create_space(client):

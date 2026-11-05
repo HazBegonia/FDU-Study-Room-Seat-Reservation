@@ -28,15 +28,9 @@ paths:
         - name: department_id
           in: query
           schema: {type: integer}
-        - name: socket_type
+        - name: category
           in: query
-          schema: {type: string, enum: [fixed, rail]}
-        - name: page
-          in: query
-          schema: {type: integer, minimum: 1, default: 1}
-        - name: page_size
-          in: query
-          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+          schema: {type: string, enum: [public, department]}
       responses:
         '200':
           description: 自习室列表
@@ -65,7 +59,8 @@ paths:
           schema: {type: string, format: date-time}
         - name: socket_type
           in: query
-          schema: {type: string, enum: [fixed, rail]}
+          description: 传 ordinary 时只返回没有插座标记的普通座位
+          schema: {type: string, enum: [fixed, rail, ordinary]}
         - name: page
           in: query
           schema: {type: integer, minimum: 1, default: 1}
