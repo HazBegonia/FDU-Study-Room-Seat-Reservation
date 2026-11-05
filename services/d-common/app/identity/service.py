@@ -212,6 +212,12 @@ def list_roles(db: Session) -> list[Role]:
     return list(db.scalars(stmt.order_by(Role.id)).all())
 
 
+def list_permissions(db: Session) -> list[Permission]:
+    return list(
+        db.scalars(select(Permission).order_by(Permission.module, Permission.code)).all()
+    )
+
+
 def create_role(db: Session, payload: CreateRoleRequest) -> Role:
     if db.scalar(select(Role.id).where(Role.code == payload.code)) is not None:
         raise ApiError(409, "ROLE_EXISTS", "角色已存在")

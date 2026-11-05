@@ -76,6 +76,25 @@ def test_internal_list_users_by_role(client):
     assert forbidden.status_code == 401
 
 
+def test_list_permissions_requires_role_manage(client):
+    student_token = login(client, "student1")
+    denied = client.get(
+        "/api/v1/permissions",
+        headers={"Authorization": f"Bearer {student_token}"},
+    )
+    admin_token = login(client, "admin")
+    response = client.get(
+        "/api/v1/permissions",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+
+    assert denied.status_code == 403
+    assert response.status_code == 200
+    codes = {item["code"] for item in response.json()}
+    assert "m1.booking.create" in codes
+    assert "d.role.manage" in codes
+
+
 def test_list_departments_requires_auth_and_returns_seed(client):
     unauth = client.get("/api/v1/departments")
     token = login(client, "student1")

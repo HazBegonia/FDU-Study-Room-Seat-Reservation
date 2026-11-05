@@ -13,6 +13,7 @@ from app.identity.schemas import (
     IntrospectRequest,
     IntrospectResponse,
     LoginRequest,
+    PermissionOut,
     RoleOut,
     RolePermissionsRequest,
     SessionOut,
@@ -32,6 +33,7 @@ from app.identity.service import (
     get_user_by_token,
     introspect,
     list_departments,
+    list_permissions,
     list_roles,
     list_users,
     list_users_by_role,
@@ -193,6 +195,21 @@ def update_user_endpoint(
     if loaded is None:
         raise ApiError(404, "USER_NOT_FOUND", "用户不存在")
     return UserOut.from_user(loaded)
+
+
+@router.get(
+    "/api/v1/permissions",
+    response_model=list[PermissionOut],
+    tags=["roles"],
+)
+def list_permissions_endpoint(
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.role.manage")),
+) -> list[PermissionOut]:
+    return [
+        PermissionOut.model_validate(permission)
+        for permission in list_permissions(db)
+    ]
 
 
 @router.get("/api/v1/roles", response_model=list[RoleOut], tags=["roles"])
