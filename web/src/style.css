@@ -878,3 +878,302 @@ tbody tr:hover {
     transform: translateY(0);
   }
 }
+
+/* Registration */
+
+.register-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(420px, 0.95fr);
+  background: var(--paper);
+}
+
+.register-visual {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.6rem;
+  padding: 3rem clamp(2rem, 5vw, 5rem);
+  color: #edf2ef;
+  background:
+    radial-gradient(circle at 80% 15%, rgba(183, 121, 31, 0.18), transparent 32%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 55%),
+    var(--ink);
+}
+
+.register-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(237, 242, 239, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(237, 242, 239, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+  pointer-events: none;
+}
+
+.register-visual > * {
+  position: relative;
+  z-index: 1;
+}
+
+.register-headline h1 {
+  margin: 0;
+  font-size: clamp(2.4rem, 5vw, 4.2rem);
+  line-height: 1.08;
+  font-weight: 500;
+}
+
+.register-headline p {
+  max-width: 32rem;
+  margin: 1.1rem 0 0;
+  color: #b9c7c2;
+  line-height: 1.85;
+}
+
+.register-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  max-width: 34rem;
+}
+
+.register-steps li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.9rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(237, 242, 239, 0.18);
+}
+
+.register-steps li > span {
+  color: #d7b47c;
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+}
+
+.register-steps strong {
+  display: block;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+
+.register-steps p {
+  margin: 0.28rem 0 0;
+  color: #9fb0aa;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.register-foot {
+  color: #9fb0aa;
+  font-size: 0.84rem;
+}
+
+.register-foot a {
+  color: #f0d6a8;
+  text-underline-offset: 3px;
+}
+
+.register-panel {
+  align-items: center;
+}
+
+.register-card {
+  width: min(480px, 100%);
+}
+
+.register-card form {
+  margin-top: 1.2rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.register-card select {
+  width: 100%;
+}
+
+.password-meter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.32rem;
+  margin-top: -0.35rem;
+}
+
+.password-meter-segment {
+  height: 4px;
+  background: #dfe6e3;
+  border: 1px solid #d3dcda;
+}
+
+.password-meter[data-tone="danger"] .password-meter-segment.active {
+  background: var(--seal);
+  border-color: var(--seal);
+}
+
+.password-meter[data-tone="warning"] .password-meter-segment.active {
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+.password-meter[data-tone="success"] .password-meter-segment.active {
+  background: var(--moss);
+  border-color: var(--moss);
+}
+
+.password-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: -0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.password-hint[data-tone="danger"] {
+  color: var(--seal);
+}
+
+.password-hint[data-tone="warning"] {
+  color: var(--amber);
+}
+
+.password-hint[data-tone="success"] {
+  color: var(--moss);
+}
+
+.password-hint span {
+  color: var(--muted);
+}
+
+.password-hint span::before {
+  content: "·";
+  margin-right: 0.25rem;
+}
+
+.password-hint span.ready {
+  color: var(--moss);
+}
+
+.auth-switch {
+  margin: 1.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.auth-switch a {
+  color: var(--blue);
+  text-underline-offset: 3px;
+}
+
+.register-success {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.4rem 0;
+}
+
+.register-success h2 {
+  margin: 0;
+}
+
+.register-success-mark {
+  justify-self: start;
+  border: 1px solid var(--moss);
+  color: var(--moss);
+  padding: 0.1rem 0.5rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+}
+
+.register-success-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.button-link {
+  display: inline-block;
+  padding: 0.48rem 1rem;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: #f5f7f6;
+  text-decoration: none;
+  transition: background 120ms ease;
+}
+
+.button-link:hover {
+  background: var(--blue-deep);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.card-head h2 {
+  margin: 0;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.9rem;
+}
+
+.pager .hint {
+  margin: 0;
+}
+
+.reject-panel {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  padding: 0.55rem;
+  border: 1px solid var(--rule);
+  background: rgba(155, 44, 44, 0.035);
+  min-width: 15rem;
+}
+
+.reject-panel input {
+  width: 100%;
+}
+
+@media (max-width: 960px) {
+  .register-page {
+    grid-template-columns: 1fr;
+  }
+
+  .register-visual {
+    min-height: auto;
+    padding: 2rem 1.5rem;
+    gap: 1.6rem;
+  }
+
+  .register-steps {
+    display: none;
+  }
+
+  .register-panel {
+    padding: 1.5rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}

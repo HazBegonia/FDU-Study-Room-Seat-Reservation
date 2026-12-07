@@ -22,6 +22,8 @@ docker compose -f deploy/docker/docker-compose.yml up -d --build
 Compose 会自动创建四个数据库、执行迁移和 D 的种子，并构建前端静态文件。
 详细说明见 [deploy/docker/README.md](deploy/docker/README.md)。
 
+华为云按需 ECS 的单机演示部署使用独立配置，步骤见 [云端部署说明](deploy/docker/cloud/README.md)。
+
 如果本机 3306 端口已被 MySQL 占用，先停止本机 MySQL，或把 compose 的端口改成 `3307:3306`。
 
 ### 方式二：本地原生开发
@@ -40,6 +42,8 @@ npm run dev
 ```
 
 ### 演示账号
+
+下表密码适用于本地默认配置。云端部署使用独立生成的随机密码，见[云端部署说明](deploy/docker/cloud/README.md)。
 
 | 账号 | 角色 | 密码 |
 |---|---|---|
@@ -130,7 +134,7 @@ npm run dev
 │   ├── e2e/                     # 端到端流程测试
 │   └── fixtures/                # 测试数据
 ├── deploy/
-│   ├── docker/                  # Compose、MySQL 初始化
+│   ├── docker/                  # 本地 Compose、MySQL 初始化及 cloud/ 云端单机部署
 │   └── github-actions/          # 流水线辅助脚本，不存放工作流副本
 └── wiki/
     ├── index.md                 # 知识库索引

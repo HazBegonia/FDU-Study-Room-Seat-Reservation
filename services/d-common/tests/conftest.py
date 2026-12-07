@@ -7,6 +7,12 @@ from sqlalchemy.pool import StaticPool
 from app.main import app
 from app.seed import seed
 from app.shared.db import Base, get_db
+from app.shared.ratelimit import reset as reset_rate_limits
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    reset_rate_limits()
 
 
 @pytest.fixture()

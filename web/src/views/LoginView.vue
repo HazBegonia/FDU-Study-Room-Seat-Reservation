@@ -65,6 +65,10 @@ async function submit() {
             {{ loading ? '正在登录' : '进入服务台' }}
           </button>
         </form>
+        <p class="auth-switch">
+          还没有账号？
+          <RouterLink to="/register">提交注册申请</RouterLink>
+        </p>
         <p class="hint" style="margin-top: 1.4rem">
           演示账号：student1 / roomadmin1 / ops1 / repair1 / admin，密码 ChangeMe123!
         </p>

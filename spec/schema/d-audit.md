@@ -18,7 +18,7 @@
 | `id` | BIGINT | 否 | 主键，自增 |
 | `event_id` | VARCHAR(128) | 否 | 来源事件 ID，用于去重 |
 | `source` | VARCHAR(32) | 否 | 来源，如 `d`、`m1`、`m2`、`m3` |
-| `actor_type` | VARCHAR(16) | 否 | `USER`、`SERVICE`、`SYSTEM` |
+| `actor_type` | VARCHAR(16) | 否 | `USER`、`SERVICE`、`SYSTEM`、`PUBLIC` |
 | `actor_id` | VARCHAR(64) | 否 | 操作者 ID；系统任务为任务标识 |
 | `action` | VARCHAR(64) | 否 | 动作，如 `m1.booking.create` |
 | `object_type` | VARCHAR(48) | 否 | 对象类型，如 `booking`、`repair_order` |

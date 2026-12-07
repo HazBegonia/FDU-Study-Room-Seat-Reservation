@@ -3,7 +3,7 @@
 - 状态：待小组评审
 - 维护组：M2 组（ADR-0002）
 - 迁移目录：`migrations/versions/d/`
-- 相关迁移：`0001_initial`
+- 相关迁移：`0001_initial` ~ `0005_registration_pending_unique`
 
 ## 表清单
 
@@ -16,6 +16,7 @@
 | `role_permissions` | 角色与权限点关联 |
 | `user_roles` | 用户角色授权，带范围 |
 | `user_sessions` | 登录会话 |
+| `registration_requests` | 自助注册申请与审批记录 |
 
 ## departments
 
@@ -116,8 +117,33 @@
 
 **说明**：退出、过期、账号停用后，旧令牌校验都会失败。
 
+## registration_requests
+
+| 字段 | 类型 | 空 | 说明 |
+|---|---|---|---|
+| `id` | BIGINT | 否 | 主键，自增 |
+| `username` | VARCHAR(64) | 否 | 申请登录名，服务层按小写去重 |
+| `password_hash` | VARCHAR(255) | 否 | Argon2 密码哈希，不保存明文 |
+| `display_name` | VARCHAR(128) | 否 | 申请人姓名 |
+| `department_id` | BIGINT | 是 | 关联 `departments.id` |
+| `status` | VARCHAR(16) | 否 | `PENDING`、`APPROVED`、`REJECTED` |
+| `pending_username` | VARCHAR(64) | 是 | 生成列：`PENDING` 时等于 `username`，否则为 `NULL` |
+| `review_note` | VARCHAR(255) | 是 | 审批备注或驳回原因 |
+| `reviewed_by` | BIGINT | 是 | 审核管理员，关联 `users.id` |
+| `reviewed_at` | DATETIME | 是 | 审核时间，UTC |
+| `created_at` | DATETIME | 否 | 申请时间，UTC |
+| `updated_at` | DATETIME | 否 | 最后更新时间，UTC |
+
+**外键**：`department_id -> departments.id`、`reviewed_by -> users.id`。
+
+**索引**：`status`、`username`；`pending_username` 唯一索引 `uq_registration_pending_username`，保证同一用户名最多一份待审核申请。
+
+**说明**：审批通过时在同一事务内创建 `users` 记录、授予 `student` 角色并写入审计事件；申请记录保留，用于追溯审批过程。
+
 ## 变更记录
 
 | 日期 | 变更 | 依据 | 评审 |
 |---|---|---|---|
 | 2026-11-04 | 首次按当前模型和迁移整理 | `migrations/versions/d/0001_initial.py`、`app/identity/models.py` | 待小组评审 |
+| 2026-12-02 | 增加自助注册申请与审批表 | `migrations/versions/d/0004_registration_requests.py`、`app/identity/models.py` | 待小组评审 |
+| 2026-12-02 | 增加待审核用户名唯一约束 | `migrations/versions/d/0005_registration_pending_unique.py`、`app/identity/models.py` | 待小组评审 |

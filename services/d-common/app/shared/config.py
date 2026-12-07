@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     seed_admin_password: str = "ChangeMe123!"
     notification_channel: str = "console"
     notification_max_attempts: int = 3
+    trusted_proxy_cidrs: str = "127.0.0.1/32,::1/128,172.16.0.0/12"
     enable_scheduler: bool = False
     scheduler_interval_seconds: int = 5
     smtp_host: str = "localhost"
