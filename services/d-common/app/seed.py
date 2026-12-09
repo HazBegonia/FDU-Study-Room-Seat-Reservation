@@ -82,6 +82,57 @@ ROLE_PERMISSIONS = {
     "super_admin": {code for code, _, _ in PERMISSIONS},
 }
 
+# 复旦大学院系专业（来源：https://www.fudan.edu.cn/489/list.htm），顺序与官网一致。
+DEPARTMENTS: list[tuple[str, str]] = [
+    ("CHINESE", "中国语言文学系"),
+    ("DFLL", "外国语言文学学院"),
+    ("HISTORY", "历史学系"),
+    ("TOURISM", "旅游学系"),
+    ("CHM", "文物与博物馆学系"),
+    ("PHILOSOPHY", "哲学学院"),
+    ("LAW", "法学院"),
+    ("SIRPA", "国际关系与公共事务学院"),
+    ("SSDPP", "社会发展与公共政策学院"),
+    ("JOURNALISM", "新闻学院"),
+    ("ECON", "经济学院"),
+    ("FISF", "国际金融学院"),
+    ("FDSM", "管理学院"),
+    ("SOM", "马克思主义学院"),
+    ("ICES", "国际文化交流学院"),
+    ("MATH", "数学科学学院"),
+    ("PHYS", "物理学系"),
+    ("IMP", "现代物理研究所/核科学与技术系"),
+    ("CHEM", "化学系"),
+    ("POLYMER", "高分子科学系"),
+    ("ENV", "环境科学与工程系"),
+    ("AOS", "大气与海洋科学系"),
+    ("SME", "微电子学院"),
+    ("AERO", "航空航天系"),
+    ("LIFE", "生命科学学院"),
+    ("SDS", "大数据学院"),
+    ("ICMNE", "集成电路与微纳电子创新学院"),
+    ("AI", "计算与智能创新学院"),
+    ("BME", "生物医学工程与技术创新学院"),
+    ("CIRAM", "智能机器人与先进制造创新学院"),
+    ("ICOME", "智能材料与未来能源创新学院"),
+    ("FIT", "未来信息创新学院"),
+    ("BASICMED", "基础医学院"),
+    ("ZHONGSHAN", "中山临床医学院"),
+    ("HUASHAN", "华山临床医学院"),
+    ("SPH", "公共卫生学院"),
+    ("SPFDU", "药学院"),
+    ("NURSING", "护理学院"),
+    ("STOMATOLOGY", "口腔医学院"),
+    ("SFMS", "法医学与法庭科学学院"),
+    ("ENGINEER", "卓越工程师学院"),
+    ("GLOBALCOMM", "国际传播与全球领导力学院"),
+    ("BIOTECH", "生物技术学院"),
+    ("GLOBALSOUTH", "上海全球南方学院"),
+    ("ART", "艺术教育中心"),
+    ("PE", "体育教学部"),
+    ("CCE", "终身教育集团(终身教育学院)"),
+]
+
 
 def seed(db: Session) -> None:
     _remove_legacy_manager_role(db)
@@ -100,7 +151,11 @@ def seed(db: Session) -> None:
     for role_code, permission_codes in ROLE_PERMISSIONS.items():
         _ensure_role_permissions(db, roles[role_code], {permissions[c] for c in permission_codes})
 
-    department = _get_or_create_department(db, "CS", "计算机科学与技术学院")
+    seeded_departments = {
+        code: _get_or_create_department(db, code, name)
+        for code, name in DEPARTMENTS
+    }
+    department = seeded_departments["AI"]
     db.flush()
 
     users = [

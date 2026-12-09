@@ -63,9 +63,17 @@ def test_registration_options_are_public(client):
 
     assert response.status_code == 200
     body = response.json()
-    assert body["departments"] == [
-        {"id": 1, "code": "CS", "name": "计算机科学与技术学院"}
-    ]
+    departments = body["departments"]
+    assert len(departments) == 47
+    assert departments[0] == {
+        "id": 1,
+        "code": "CHINESE",
+        "name": "中国语言文学系",
+    }
+    assert any(
+        item["code"] == "AI" and item["name"] == "计算与智能创新学院"
+        for item in departments
+    )
     assert body["password_min_length"] == 8
 
 
@@ -93,7 +101,7 @@ def test_register_creates_pending_request_and_blocks_login(client):
     assert listed.json()["total"] == 1
     item = listed.json()["items"][0]
     assert item["username"] == "newstudent"
-    assert item["department_name"] == "计算机科学与技术学院"
+    assert item["department_name"] == "中国语言文学系"
     assert "password" not in item
 
 
