@@ -1,11 +1,14 @@
 from datetime import timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.audit.service import record_event
 from app.identity.models import (
     Department,
     Permission,
+    RegistrationRequest,
     Role,
     RolePermission,
     User,
@@ -18,6 +21,7 @@ from app.identity.schemas import (
     CreateRoleRequest,
     CreateUserRequest,
     IntrospectResponse,
+    RegistrationCreateRequest,
     ScopeOut,
     UpdateUserRequest,
 )
@@ -280,3 +284,209 @@ def assign_role(db: Session, user_id: int, payload: AssignRoleRequest) -> User:
     )
     db.commit()
     return user
+
+
+def create_registration_request(
+    db: Session,
+    payload: RegistrationCreateRequest,
+    request_id: str = "",
+) -> RegistrationRequest:
+    username = payload.username.strip().lower()
+    if db.scalar(select(User.id).where(func.lower(User.username) == username)) is not None:
+        raise ApiError(409, "REGISTRATION_UNAVAILABLE", "该用户名暂不可用")
+    pending = db.scalar(
+        select(RegistrationRequest.id).where(
+            func.lower(RegistrationRequest.username) == username,
+            RegistrationRequest.status == "PENDING",
+        )
+    )
+    if pending is not None:
+        raise ApiError(409, "REGISTRATION_PENDING", "该用户名已有待审核申请")
+
+    department = db.get(Department, payload.department_id)
+    if department is None:
+        raise ApiError(422, "DEPARTMENT_NOT_FOUND", "院系不存在")
+
+    request = RegistrationRequest(
+        username=username,
+        password_hash=hash_password(payload.password),
+        display_name=payload.display_name.strip(),
+        department_id=department.id,
+        status="PENDING",
+    )
+    db.add(request)
+    db.flush()
+    record_event(
+        db,
+        source="d",
+        actor_type="PUBLIC",
+        actor_id=request.username,
+        action="d.registration.submit",
+        object_type="registration_request",
+        object_id=str(request.id),
+        change_summary={
+            "username": request.username,
+            "department_id": request.department_id,
+        },
+        request_id=request_id,
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ApiError(409, "REGISTRATION_PENDING", "该用户名已有待审核申请") from exc
+    db.refresh(request)
+    return request
+
+
+def list_registration_requests(
+    db: Session,
+    status: str | None,
+    page: int,
+    page_size: int,
+) -> tuple[list[RegistrationRequest], int]:
+    stmt = select(RegistrationRequest).options(
+        selectinload(RegistrationRequest.department)
+    )
+    if status is not None:
+        stmt = stmt.where(RegistrationRequest.status == status)
+    total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    items = db.scalars(
+        stmt.order_by(RegistrationRequest.created_at.desc(), RegistrationRequest.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return list(items), total
+
+
+def _get_registration_for_update(
+    db: Session,
+    request_id: int,
+) -> RegistrationRequest:
+    request = db.scalar(
+        select(RegistrationRequest)
+        .options(selectinload(RegistrationRequest.department))
+        .where(RegistrationRequest.id == request_id)
+        .with_for_update()
+    )
+    if request is None:
+        raise ApiError(404, "REGISTRATION_NOT_FOUND", "注册申请不存在")
+    if request.status != "PENDING":
+        raise ApiError(409, "REGISTRATION_DECIDED", "该注册申请已处理")
+    return request
+
+
+def approve_registration_request(
+    db: Session,
+    registration_id: int,
+    reviewer: User,
+    note: str | None,
+    request_id: str = "",
+) -> User:
+    request = _get_registration_for_update(db, registration_id)
+    if (
+        db.scalar(
+            select(User.id).where(func.lower(User.username) == request.username)
+        )
+        is not None
+    ):
+        raise ApiError(409, "USERNAME_TAKEN", "该用户名已被占用，请驳回该申请")
+    role = db.scalar(select(Role).where(Role.code == "student"))
+    if role is None:
+        raise ApiError(500, "ROLE_MISSING", "学生角色未初始化")
+
+    user = User(
+        username=request.username,
+        password_hash=request.password_hash,
+        display_name=request.display_name,
+        department_id=request.department_id,
+        status="ENABLED",
+    )
+    db.add(user)
+    db.flush()
+    db.add(UserRole(user_id=user.id, role_id=role.id, scope_type="global"))
+
+    request.status = "APPROVED"
+    request.review_note = note
+    request.reviewed_by = reviewer.id
+    request.reviewed_at = utcnow()
+    record_event(
+        db,
+        source="d",
+        actor_type="USER",
+        actor_id=str(reviewer.id),
+        action="d.registration.approve",
+        object_type="registration_request",
+        object_id=str(request.id),
+        change_summary={
+            "username": user.username,
+            "user_id": user.id,
+            "note": note,
+        },
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(user)
+    _notify_registration_approved(db, user, request)
+    return user
+
+
+def reject_registration_request(
+    db: Session,
+    registration_id: int,
+    reviewer: User,
+    reason: str,
+    request_id: str = "",
+) -> RegistrationRequest:
+    request = _get_registration_for_update(db, registration_id)
+    request.status = "REJECTED"
+    request.review_note = reason.strip()
+    request.reviewed_by = reviewer.id
+    request.reviewed_at = utcnow()
+    record_event(
+        db,
+        source="d",
+        actor_type="USER",
+        actor_id=str(reviewer.id),
+        action="d.registration.reject",
+        object_type="registration_request",
+        object_id=str(request.id),
+        change_summary={"username": request.username, "reason": request.review_note},
+        request_id=request_id,
+    )
+    db.commit()
+    db.refresh(request)
+    return request
+
+
+def _notify_registration_approved(
+    db: Session,
+    user: User,
+    request: RegistrationRequest,
+) -> None:
+    # 本地导入避免 identity 与 notification 子域模块级循环依赖。
+    from app.notification.schemas import NotificationRequest as NotificationPayload
+    from app.notification.service import create_notification
+
+    try:
+        create_notification(
+            db,
+            NotificationPayload(
+                event_id=f"registration-{request.id}-approved",
+                source="d",
+                recipient_id=user.id,
+                type="ACCOUNT_APPROVED",
+                object_type="user",
+                object_id=str(user.id),
+                content={
+                    "title": "账号审核已通过",
+                    "body": (
+                        f"{user.display_name}，你的账号 {user.username} 已通过审核，"
+                        "现在可以使用登录页进入校园资源服务平台。"
+                    ),
+                },
+            ),
+        )
+    except ApiError:
+        # 通知失败不回收已通过的账号；通知服务自身会记录失败结果。
+        return

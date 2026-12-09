@@ -91,8 +91,38 @@ source: openspec/changes/add-common-layer-foundation/specs/common-identity-acces
 
 **关联 API**：`POST /internal/v1/auth/introspect`、内部事件接口
 
+### REQ-D-017 自助注册与管理员审批
+
+**来源**：课程演示补充需求
+
+**规则**
+
+- 未登录用户可提交注册申请，填写用户名、姓名、院系和密码。
+- 注册密码使用 Argon2 哈希保存；密码至少 8 位，并同时包含字母和数字。
+- 注册申请默认进入 `PENDING`，审核通过前不能登录，也不产生可登录账号。
+- 用户名在现有账号和待审核申请中必须唯一；重复提交返回冲突。
+- 只有拥有 `d.user.manage` 权限的管理员可以查看、通过或驳回注册申请。
+- 审核通过时自动创建 `ENABLED` 账号并授予 `student` 角色；驳回必须记录原因。
+- 注册申请列表不返回密码哈希；注册和审核操作写入审计事件。
+- 注册接口按来源 IP 和用户名限流，超限返回 429。
+
+**验收标准**
+
+- Given 合法注册信息，When 提交注册，Then 返回 201 且申请状态为 `PENDING`。
+- Given 待审核账号，When 尝试登录，Then 返回 401。
+- Given 重复用户名或已有待审核申请，When 再次提交，Then 返回 409。
+- Given 弱密码或缺少字母/数字，When 提交注册，Then 返回 422。
+- Given 管理员通过申请，When 查询用户列表，Then 新账号为 `ENABLED` 且角色为 `student`。
+- Given 管理员驳回申请，When 申请人尝试登录，Then 返回 401，且驳回原因可追溯。
+- Given 普通学生，When 查看或处理注册申请，Then 返回 403。
+- Given 同一来源短时间重复提交，When 超过限流阈值，Then 返回 429。
+- Given 审计事件写入失败，When 提交注册或审批申请，Then 业务不提交并返回失败。
+
+**关联 API**：`GET /api/v1/auth/registration-options`、`POST /api/v1/auth/register`、`GET /api/v1/registrations`、`POST /api/v1/registrations/{id}/approve`、`POST /api/v1/registrations/{id}/reject`
+
 ## 关联决策
 
-- 账号由 `super_admin` 创建和授权。
+- 账号既可由 `super_admin` 创建和授权，也可通过自助注册申请、管理员审批后创建。
+- 自助注册默认只授予 `student` 角色；其他角色仍由管理员分配。
 - 本期不按院系拆分教室管理员，`room_admin` 的授权记录使用 `global` 范围。
 - 会话令牌校验结果可缓存 30 秒，缓存到期后旧令牌失效。

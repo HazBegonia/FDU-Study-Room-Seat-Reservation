@@ -20,6 +20,7 @@ source: openspec/changes/add-common-layer-foundation/specs/common-audit/spec.md 
 **规则**
 
 - 事件包含事件 ID、可信来源、操作者类型与 ID、动作、对象 ID、发生时间、结果、变更摘要和 `request_id`。
+- 操作者类型取 `USER`、`SERVICE`、`SYSTEM` 或 `PUBLIC`；`PUBLIC` 用于未登录的公开提交，例如自助注册申请。
 - 记录接收时间。
 - 相同来源与事件 ID 的相同内容去重，内容不同返回冲突。
 - 业务调用者不能修改或删除已接收事件。

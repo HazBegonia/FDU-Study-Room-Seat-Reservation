@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 
+import { formatTime } from '../lib/format'
 import { dApi, errorMessage } from '../lib/http'
 import { roleLabel } from '../lib/roles'
 import { useAuthStore } from '../stores/auth'
@@ -32,10 +33,31 @@ interface Department {
   name: string
 }
 
+interface RegistrationRequest {
+  id: number
+  username: string
+  display_name: string
+  department_id: number | null
+  department_name: string | null
+  status: string
+  review_note: string | null
+  created_at: string
+  reviewed_at: string | null
+}
+
 const auth = useAuthStore()
 const users = ref<User[]>([])
 const roles = ref<Role[]>([])
 const departments = ref<Department[]>([])
+const registrations = ref<RegistrationRequest[]>([])
+const registrationTotal = ref(0)
+const registrationPage = ref(1)
+const registrationPageSize = 20
+const registrationPages = computed(() =>
+  Math.max(1, Math.ceil(registrationTotal.value / registrationPageSize)),
+)
+const rejectingId = ref<number | null>(null)
+const rejectReason = ref('')
 const error = ref('')
 const message = ref('')
 
@@ -82,8 +104,39 @@ async function loadDepartments() {
   }
 }
 
+async function loadRegistrations() {
+  try {
+    const response = await dApi.get('/api/v1/registrations', {
+      params: {
+        status: 'PENDING',
+        page: registrationPage.value,
+        page_size: registrationPageSize,
+      },
+    })
+    registrations.value = response.data.items
+    registrationTotal.value = response.data.total
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+async function refreshRegistrations() {
+  await loadRegistrations()
+  if (registrations.value.length === 0 && registrationPage.value > 1) {
+    registrationPage.value -= 1
+    await loadRegistrations()
+  }
+}
+
+async function changeRegistrationPage(delta: number) {
+  const next = registrationPage.value + delta
+  if (next < 1 || next > registrationPages.value) return
+  registrationPage.value = next
+  await loadRegistrations()
+}
+
 onMounted(async () => {
-  await Promise.all([loadUsers(), loadRoles(), loadDepartments()])
+  await Promise.all([loadUsers(), loadRoles(), loadDepartments(), loadRegistrations()])
 })
 
 function departmentName(departmentId: number | null) {
@@ -139,6 +192,52 @@ async function toggleStatus(user: User) {
     await dApi.patch(`/api/v1/users/${user.id}`, { status: next })
     message.value = `已${verb}账号 ${user.username}`
     await loadUsers()
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+async function approveRegistration(item: RegistrationRequest) {
+  if (!window.confirm(`通过 ${item.display_name}（${item.username}）的注册申请？`)) return
+  error.value = ''
+  message.value = ''
+  try {
+    await dApi.post(`/api/v1/registrations/${item.id}/approve`, {
+      note: '管理员审核通过',
+    })
+    message.value = `已通过 ${item.username} 的注册申请，账号已启用`
+    await Promise.all([loadUsers(), refreshRegistrations()])
+  } catch (err) {
+    error.value = errorMessage(err)
+  }
+}
+
+function beginReject(item: RegistrationRequest) {
+  rejectingId.value = item.id
+  rejectReason.value = ''
+  error.value = ''
+  message.value = ''
+}
+
+function cancelReject() {
+  rejectingId.value = null
+  rejectReason.value = ''
+}
+
+async function submitReject(item: RegistrationRequest) {
+  const reason = rejectReason.value.trim()
+  if (reason.length < 2) {
+    error.value = '请填写驳回原因（至少 2 个字）'
+    return
+  }
+  error.value = ''
+  message.value = ''
+  try {
+    await dApi.post(`/api/v1/registrations/${item.id}/reject`, { reason })
+    message.value = `已驳回 ${item.username} 的注册申请`
+    rejectingId.value = null
+    rejectReason.value = ''
+    await refreshRegistrations()
   } catch (err) {
     error.value = errorMessage(err)
   }
@@ -207,6 +306,70 @@ async function assignRole() {
       <button @click="createUser">创建账号</button>
     </div>
     <p class="hint">账号创建后，可在下方列表启停账号或分配角色。</p>
+  </div>
+
+  <div class="card approval-card">
+    <div class="card-head">
+      <h2>注册审批</h2>
+      <span class="badge warning">{{ registrationTotal }} 待处理</span>
+    </div>
+    <p class="hint">通过后自动创建启用账号，并授予“普通学生”角色。</p>
+
+    <table v-if="registrations.length > 0">
+      <thead>
+        <tr>
+          <th>申请人</th>
+          <th>院系</th>
+          <th>提交时间</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="item in registrations" :key="item.id">
+          <td>
+            <strong>{{ item.display_name }}</strong>
+            <div class="hint">{{ item.username }} · #{{ item.id }}</div>
+          </td>
+          <td>{{ item.department_name ?? '-' }}</td>
+          <td>{{ formatTime(item.created_at) }}</td>
+          <td>
+            <div class="actions">
+              <button @click="approveRegistration(item)">通过</button>
+              <button class="danger" @click="beginReject(item)">驳回</button>
+            </div>
+            <div v-if="rejectingId === item.id" class="reject-panel">
+              <input
+                v-model="rejectReason"
+                maxlength="255"
+                placeholder="驳回原因（至少 2 个字）"
+              />
+              <div class="actions">
+                <button class="danger" @click="submitReject(item)">确认驳回</button>
+                <button class="secondary" @click="cancelReject">取消</button>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <div v-if="registrations.length > 0 && registrationPages > 1" class="pager">
+      <button
+        class="secondary"
+        :disabled="registrationPage === 1"
+        @click="changeRegistrationPage(-1)"
+      >
+        上一页
+      </button>
+      <span class="hint">第 {{ registrationPage }} / {{ registrationPages }} 页</span>
+      <button
+        class="secondary"
+        :disabled="registrationPage === registrationPages"
+        @click="changeRegistrationPage(1)"
+      >
+        下一页
+      </button>
+    </div>
+    <p v-else-if="registrations.length === 0" class="hint">暂无待审核的注册申请。</p>
   </div>
 
   <div class="card">

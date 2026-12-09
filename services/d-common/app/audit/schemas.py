@@ -8,7 +8,7 @@ from app.shared.serializers import UTCDateTime
 class AuditEventRequest(BaseModel):
     event_id: str = Field(min_length=1, max_length=128)
     source: str = Field(min_length=1, max_length=32)
-    actor_type: Literal["USER", "SERVICE", "SYSTEM"]
+    actor_type: Literal["USER", "SERVICE", "SYSTEM", "PUBLIC"]
     actor_id: str = Field(min_length=1, max_length=64)
     action: str = Field(min_length=1, max_length=64)
     object_type: str = Field(min_length=1, max_length=48)

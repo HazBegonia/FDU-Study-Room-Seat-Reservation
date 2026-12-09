@@ -1,0 +1,153 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+      D_DB_PASSWORD: ${D_DB_PASSWORD:?required}
+      M1_DB_PASSWORD: ${M1_DB_PASSWORD:?required}
+      M2_DB_PASSWORD: ${M2_DB_PASSWORD:?required}
+      M3_DB_PASSWORD: ${M3_DB_PASSWORD:?required}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+
+  d-common:
+    build:
+      context: ../../..
+      dockerfile: services/d-common/Dockerfile
+    restart: unless-stopped
+    environment:
+      D_DATABASE_URL: mysql+pymysql://d_user:${D_DB_PASSWORD:?required}@mysql:3306/campus_d?charset=utf8mb4
+      D_SERVICE_TOKENS: ${D_TOKEN:?required},${M1_TOKEN:?required},${M2_TOKEN:?required},${M3_TOKEN:?required}
+      D_SESSION_TTL_MINUTES: "480"
+      D_SEED_ADMIN_PASSWORD: ${D_SEED_ADMIN_PASSWORD:?required}
+      D_ENABLE_SCHEDULER: "true"
+      D_SCHEDULER_INTERVAL_SECONDS: "5"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  m1-seat-booking:
+    build:
+      context: ../../..
+      dockerfile: services/m1-seat-booking/Dockerfile
+    restart: unless-stopped
+    environment:
+      M1_DATABASE_URL: mysql+pymysql://m1_user:${M1_DB_PASSWORD:?required}@mysql:3306/campus_m1?charset=utf8mb4
+      M1_D_BASE_URL: http://d-common:8000
+      M1_D_SERVICE_TOKEN: ${M1_TOKEN:?required}
+      M1_SERVICE_TOKENS: ${M2_TOKEN:?required},${M3_TOKEN:?required}
+      M1_MAX_BOOKING_HOURS: "4"
+      M1_CHECKIN_WINDOW_MINUTES: "15"
+      M1_ENABLE_SCHEDULER: "true"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      d-common:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  m2-room-booking:
+    build:
+      context: ../../..
+      dockerfile: services/m2-room-booking/Dockerfile
+    restart: unless-stopped
+    environment:
+      M2_DATABASE_URL: mysql+pymysql://m2_user:${M2_DB_PASSWORD:?required}@mysql:3306/campus_m2?charset=utf8mb4
+      M2_D_BASE_URL: http://d-common:8000
+      M2_D_SERVICE_TOKEN: ${M2_TOKEN:?required}
+      M2_M1_BASE_URL: http://m1-seat-booking:8001
+      M2_M1_SERVICE_TOKEN: ${M2_TOKEN:?required}
+      M2_APPROVAL_TIMEOUT_HOURS: "24"
+      M2_ENABLE_SCHEDULER: "true"
+      M2_SCHEDULER_INTERVAL_SECONDS: "60"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      d-common:
+        condition: service_healthy
+      m1-seat-booking:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  m3-repair:
+    build:
+      context: ../../..
+      dockerfile: services/m3-repair/Dockerfile
+    restart: unless-stopped
+    environment:
+      M3_DATABASE_URL: mysql+pymysql://m3_user:${M3_DB_PASSWORD:?required}@mysql:3306/campus_m3?charset=utf8mb4
+      M3_D_BASE_URL: http://d-common:8000
+      M3_D_SERVICE_TOKEN: ${M3_TOKEN:?required}
+      M3_M1_BASE_URL: http://m1-seat-booking:8001
+      M3_M1_SERVICE_TOKEN: ${M3_TOKEN:?required}
+      M3_ASSIGN_TIMEOUT_HOURS: "24"
+      M3_PROCESS_TIMEOUT_HOURS: "48"
+      M3_ENABLE_SCHEDULER: "true"
+      M3_SCHEDULER_INTERVAL_SECONDS: "60"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      d-common:
+        condition: service_healthy
+      m1-seat-booking:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  web:
+    build:
+      context: ../../../web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      d-common:
+        condition: service_healthy
+      m1-seat-booking:
+        condition: service_healthy
+      m2-room-booking:
+        condition: service_healthy
+      m3-repair:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+volumes:
+  mysql_data:

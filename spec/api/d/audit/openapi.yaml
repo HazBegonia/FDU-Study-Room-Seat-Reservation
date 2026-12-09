@@ -120,7 +120,7 @@ components:
       properties:
         event_id: {type: string}
         source: {type: string, example: m1}
-        actor_type: {type: string, enum: [USER, SERVICE, SYSTEM]}
+        actor_type: {type: string, enum: [USER, SERVICE, SYSTEM, PUBLIC]}
         actor_id: {type: string}
         action: {type: string, example: booking.create}
         object_type: {type: string, example: booking}
@@ -138,7 +138,7 @@ components:
         id: {type: integer}
         event_id: {type: string}
         source: {type: string}
-        actor_type: {type: string, enum: [USER, SERVICE, SYSTEM]}
+        actor_type: {type: string, enum: [USER, SERVICE, SYSTEM, PUBLIC]}
         actor_id: {type: string}
         action: {type: string}
         object_type: {type: string}

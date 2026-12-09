@@ -61,6 +61,120 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/User'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/v1/auth/registration-options:
+    get:
+      tags: [auth]
+      summary: 注册可选院系与密码规则
+      security: []
+      responses:
+        '200':
+          description: 注册选项
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegistrationOptions'}
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: 提交注册申请
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegistrationCreateRequest'}
+      responses:
+        '201':
+          description: 申请已提交，等待审核
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegistrationSubmitted'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '429':
+          description: 注册请求过于频繁
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/registrations:
+    get:
+      tags: [users]
+      summary: 注册申请列表
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED]
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: 注册申请列表
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegistrationPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /api/v1/registrations/{id}/approve:
+    post:
+      tags: [users]
+      summary: 通过注册申请并创建学生账号
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ApproveRegistrationRequest'}
+      responses:
+        '200':
+          description: 审批通过，返回新账号
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /api/v1/registrations/{id}/reject:
+    post:
+      tags: [users]
+      summary: 驳回注册申请
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RejectRegistrationRequest'}
+      responses:
+        '200':
+          description: 已驳回
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegistrationRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /api/v1/departments:
     get:
       tags: [departments]
@@ -460,3 +574,63 @@ components:
               scope_type: {type: string, enum: [global, department, space]}
               scope_id: {type: [integer, 'null']}
         expires_at: {type: [string, 'null'], format: date-time}
+    RegistrationCreateRequest:
+      type: object
+      required: [username, password, display_name, department_id]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_.-]+$'
+        password: {type: string, format: password, minLength: 8, maxLength: 128}
+        display_name: {type: string, minLength: 1, maxLength: 128}
+        department_id: {type: integer}
+    RegistrationRequest:
+      type: object
+      required: [id, username, display_name, status, created_at]
+      properties:
+        id: {type: integer}
+        username: {type: string}
+        display_name: {type: string}
+        department_id: {type: [integer, 'null']}
+        department_name: {type: [string, 'null']}
+        status: {type: string, enum: [PENDING, APPROVED, REJECTED]}
+        review_note: {type: [string, 'null']}
+        created_at: {type: string, format: date-time}
+        reviewed_at: {type: [string, 'null'], format: date-time}
+    RegistrationPage:
+      type: object
+      required: [items, page, page_size, total]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/RegistrationRequest'}
+        page: {type: integer}
+        page_size: {type: integer}
+        total: {type: integer}
+    RegistrationSubmitted:
+      type: object
+      required: [request_id, status, message]
+      properties:
+        request_id: {type: integer}
+        status: {type: string, enum: [PENDING]}
+        message: {type: string}
+    ApproveRegistrationRequest:
+      type: object
+      properties:
+        note: {type: [string, 'null'], maxLength: 255}
+    RejectRegistrationRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 2, maxLength: 255}
+    RegistrationOptions:
+      type: object
+      required: [departments, password_min_length, password_rule]
+      properties:
+        departments:
+          type: array
+          items: {$ref: '#/components/schemas/Department'}
+        password_min_length: {type: integer, example: 8}
+        password_rule: {type: string}

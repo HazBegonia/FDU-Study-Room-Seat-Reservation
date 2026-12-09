@@ -1,16 +1,17 @@
 # 需求追踪矩阵
 
 - 状态：待小组评审
-- 更新日期：2026-11-05
-- 范围：当前交付的 48 条需求
+- 更新日期：2026-12-02
+- 范围：当前需求基线 51 条
 
 ## 状态说明
 
 | 标记 | 含义 |
 |---|---|
 | ✅ | 有对应实现和验证 |
+| ⚠️ | 部分实现，缺口见 [known-gaps.md](known-gaps.md) |
 
-本矩阵覆盖当前交付的 **48 条需求**，均有对应实现和验证。任务书工程化事项见 [known-gaps.md](known-gaps.md)。
+本矩阵覆盖当前需求基线 **51 条**，其中 50 条有对应实现和验证，1 条部分实现。任务书工程化事项见 [known-gaps.md](known-gaps.md)。
 
 ## M1 自习座位预约
 
@@ -63,6 +64,8 @@
 | REQ-D-001 登录与会话撤销 | ✅ | `identity/service.py` `authenticate`/`get_user_by_token`/`introspect` | `tests/test_auth.py` |
 | REQ-D-002 角色权限与资源范围 | ✅ | `identity/service.py` `create_role`/`set_role_permissions`/`assign_role`；`web/src/views/RolesView.vue` | `tests/test_auth.py`；角色创建、权限配置和角色分配已实现 |
 | REQ-D-003 可信属性与院系判断 | ✅ | `identity/service.py` `introspect`；M1 `_check_department` | `tests/test_auth.py`、M1 测试 |
+| REQ-D-004 服务身份与来源绑定 | ✅ | `shared/deps.py` `require_service_token`；内部接口校验 | `tests/test_auth.py` 服务令牌用例 |
+| REQ-D-017 自助注册与管理员审批 | ✅ | `identity/service.py` `create_registration_request`/`approve_registration_request`/`reject_registration_request`；`identity/router.py`；迁移 `d0004` | `tests/test_registration.py`；前端 `RegisterView.vue`、`UsersView.vue` |
 
 ## D 空间与座位主数据
 
@@ -87,6 +90,7 @@
 | 需求 | 状态 | 实现位置 | 验证位置 |
 |---|---|---|---|
 | REQ-D-013 来源可信且可去重的审计事件 | ✅ | `audit/service.py` `create_event`/`_sensitive`；`audit/router.py` | `tests/test_audit.py`；字段、去重和敏感字段拦截 |
+| REQ-D-014 业务变更与审计证据可靠保存 | ⚠️ | `audit/service.py` `create_event`；各模块 `audit_client.py` | `tests/test_audit.py`；尚无 outbox，业务侧审计失败被吞掉 |
 | REQ-D-015 受限检索与数据最小化 | ✅ | `audit/service.py` `list_events`；`audit/router.py` | `tests/test_audit.py`；分页检索、敏感字段最小化和学生 403 |
 | REQ-D-016 审计不能替代座位来源事实 | ✅ | 座位状态来自 M1 `seat_restrictions`；审计独立存储 | `tests/test_audit.py`、集成测试 |
 

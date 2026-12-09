@@ -9,6 +9,7 @@ import M1View from '../views/M1View.vue'
 import M2View from '../views/M2View.vue'
 import M3View from '../views/M3View.vue'
 import NotificationsView from '../views/NotificationsView.vue'
+import RegisterView from '../views/RegisterView.vue'
 import RolesView from '../views/RolesView.vue'
 import UsersView from '../views/UsersView.vue'
 
@@ -16,6 +17,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/login', component: LoginView, meta: { public: true } },
+    { path: '/register', component: RegisterView, meta: { public: true } },
     { path: '/', redirect: '/m1' },
     { path: '/dashboard', component: DashboardView, meta: { module: 'dashboard' } },
     { path: '/m1', component: M1View, meta: { module: 'm1' } },

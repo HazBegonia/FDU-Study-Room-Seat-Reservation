@@ -46,11 +46,22 @@ async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
     return error_response(request, exc.status_code, exc.code, exc.message, exc.details)
 
 
+def _serializable_errors(exc: RequestValidationError) -> list[dict[str, Any]]:
+    return [
+        {
+            "loc": list(error.get("loc", ())),
+            "type": error.get("type", ""),
+            "msg": error.get("msg", ""),
+        }
+        for error in exc.errors()
+    ]
+
+
 async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     return error_response(
         request,
         422,
         "VALIDATION_ERROR",
         "请求参数校验失败",
-        {"errors": exc.errors()},
+        {"errors": _serializable_errors(exc)},
     )

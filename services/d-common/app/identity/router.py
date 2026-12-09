@@ -1,3 +1,4 @@
+from ipaddress import ip_address, ip_network
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
@@ -6,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.audit.service import record_event
 from app.identity.models import User
 from app.identity.schemas import (
+    ApproveRegistrationRequest,
     AssignRoleRequest,
     CreateRoleRequest,
     CreateUserRequest,
@@ -14,6 +16,12 @@ from app.identity.schemas import (
     IntrospectResponse,
     LoginRequest,
     PermissionOut,
+    RegistrationCreateRequest,
+    RegistrationOptionsOut,
+    RegistrationPage,
+    RegistrationRequestOut,
+    RegistrationSubmittedOut,
+    RejectRegistrationRequest,
     RoleOut,
     RolePermissionsRequest,
     SessionOut,
@@ -22,8 +30,10 @@ from app.identity.schemas import (
     UserPage,
 )
 from app.identity.service import (
+    approve_registration_request,
     assign_role,
     authenticate,
+    create_registration_request,
     create_role,
     create_session,
     create_user,
@@ -34,13 +44,16 @@ from app.identity.service import (
     introspect,
     list_departments,
     list_permissions,
+    list_registration_requests,
     list_roles,
     list_users,
     list_users_by_role,
+    reject_registration_request,
     revoke_session,
     set_role_permissions,
     update_user,
 )
+from app.shared.config import get_settings
 from app.shared.db import get_db
 from app.shared.deps import (
     extract_bearer,
@@ -49,6 +62,7 @@ from app.shared.deps import (
     require_service_token,
 )
 from app.shared.errors import ApiError
+from app.shared.ratelimit import allow
 
 router = APIRouter()
 
@@ -84,6 +98,95 @@ def logout(
 @router.get("/api/v1/auth/me", response_model=UserOut, tags=["auth"])
 def me(user: User = Depends(get_current_user)) -> UserOut:
     return UserOut.from_user(user)
+
+
+def _is_trusted_proxy(host: str) -> bool:
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return False
+    for item in get_settings().trusted_proxy_cidrs.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        try:
+            if address in ip_network(item, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def _valid_ip(value: str) -> str | None:
+    try:
+        return str(ip_address(value.strip()))
+    except ValueError:
+        return None
+
+
+def _client_ip(request: Request) -> str:
+    peer = request.client.host if request.client else ""
+    if not peer:
+        return "unknown"
+    if not _is_trusted_proxy(peer):
+        return peer
+
+    real_ip = _valid_ip(request.headers.get("x-real-ip", ""))
+    if real_ip is not None:
+        return real_ip
+
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        candidate = _valid_ip(forwarded.split(",")[-1])
+        if candidate is not None:
+            return candidate
+    return peer
+
+
+@router.get(
+    "/api/v1/auth/registration-options",
+    response_model=RegistrationOptionsOut,
+    tags=["auth"],
+)
+def registration_options(db: Session = Depends(get_db)) -> RegistrationOptionsOut:
+    return RegistrationOptionsOut(
+        departments=[
+            DepartmentOut.model_validate(department)
+            for department in list_departments(db)
+        ]
+    )
+
+
+@router.post(
+    "/api/v1/auth/register",
+    response_model=RegistrationSubmittedOut,
+    status_code=201,
+    tags=["auth"],
+)
+def register(
+    payload: RegistrationCreateRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> RegistrationSubmittedOut:
+    ip = _client_ip(request)
+    username_key = payload.username.strip().lower()
+    if not allow(f"registration:ip:{ip}", limit=10, window_seconds=600):
+        raise ApiError(429, "RATE_LIMITED", "注册请求过于频繁，请稍后再试")
+    if not allow(
+        f"registration:username:{ip}:{username_key}",
+        limit=3,
+        window_seconds=3600,
+    ):
+        raise ApiError(429, "RATE_LIMITED", "该用户名提交过于频繁，请稍后再试")
+
+    created = create_registration_request(
+        db, payload, request_id=request.state.request_id
+    )
+    return RegistrationSubmittedOut(
+        request_id=created.id,
+        status=created.status,
+        message="注册申请已提交，请等待管理员审核",
+    )
 
 
 @router.get(
@@ -195,6 +298,74 @@ def update_user_endpoint(
     if loaded is None:
         raise ApiError(404, "USER_NOT_FOUND", "用户不存在")
     return UserOut.from_user(loaded)
+
+
+@router.get(
+    "/api/v1/registrations",
+    response_model=RegistrationPage,
+    tags=["users"],
+)
+def list_registrations_endpoint(
+    status: str | None = Query(default=None, pattern="^(PENDING|APPROVED|REJECTED)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.user.manage")),
+) -> RegistrationPage:
+    items, total = list_registration_requests(db, status, page, page_size)
+    return RegistrationPage(
+        items=[RegistrationRequestOut.from_request(item) for item in items],
+        page=page,
+        page_size=page_size,
+        total=total,
+    )
+
+
+@router.post(
+    "/api/v1/registrations/{registration_id}/approve",
+    response_model=UserOut,
+    tags=["users"],
+)
+def approve_registration_endpoint(
+    registration_id: int,
+    payload: ApproveRegistrationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.user.manage")),
+) -> UserOut:
+    created = approve_registration_request(
+        db,
+        registration_id,
+        _user,
+        payload.note,
+        request_id=request.state.request_id,
+    )
+    loaded = get_user(db, created.id)
+    if loaded is None:
+        raise ApiError(500, "INTERNAL_ERROR", "审批后读取用户失败")
+    return UserOut.from_user(loaded)
+
+
+@router.post(
+    "/api/v1/registrations/{registration_id}/reject",
+    response_model=RegistrationRequestOut,
+    tags=["users"],
+)
+def reject_registration_endpoint(
+    registration_id: int,
+    payload: RejectRegistrationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("d.user.manage")),
+) -> RegistrationRequestOut:
+    rejected = reject_registration_request(
+        db,
+        registration_id,
+        _user,
+        payload.reason,
+        request_id=request.state.request_id,
+    )
+    return RegistrationRequestOut.from_request(rejected)
 
 
 @router.get(

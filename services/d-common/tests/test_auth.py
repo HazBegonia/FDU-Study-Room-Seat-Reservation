@@ -105,9 +105,17 @@ def test_list_departments_requires_auth_and_returns_seed(client):
 
     assert unauth.status_code == 401
     assert response.status_code == 200
-    assert response.json() == [
-        {"id": 1, "code": "CS", "name": "计算机科学与技术学院"}
-    ]
+    departments = response.json()
+    assert len(departments) == 47
+    assert departments[0] == {
+        "id": 1,
+        "code": "CHINESE",
+        "name": "中国语言文学系",
+    }
+    assert any(
+        item["code"] == "AI" and item["name"] == "计算与智能创新学院"
+        for item in departments
+    )
 
 
 def test_disabled_user_token_is_rejected(client):
