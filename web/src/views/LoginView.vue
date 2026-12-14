@@ -2,6 +2,8 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import AuthLayout from '../components/AuthLayout.vue'
+import Icon from '../components/Icon.vue'
 import { errorMessage } from '../lib/http'
 import { useAuthStore } from '../stores/auth'
 
@@ -11,9 +13,11 @@ const form = reactive({ username: 'student1', password: 'ChangeMe123!' })
 const error = ref('')
 const loading = ref(false)
 
-const filledSeats = new Set([
-  3, 4, 5, 11, 12, 19, 20, 21, 28, 29, 30, 37, 38, 45, 46, 47, 53, 54, 55, 56, 62, 63, 69, 70,
-])
+const showPassword = ref(false)
+const demoAccounts = {
+  student1: '学生', roomadmin1: '教室管理员', ops1: '运营管理员',
+  repair1: '维修人员', admin: '系统管理员',
+}
 
 async function submit() {
   error.value = ''
@@ -30,49 +34,44 @@ async function submit() {
 </script>
 
 <template>
-  <div class="login-page">
-    <section class="login-visual">
-      <div class="login-kicker">复旦大学 · 校园资源服务</div>
-      <div>
-        <h1>找到你的<br />位置。</h1>
-        <p>自习座位、整教室申请、物业报修，一处办理。</p>
+  <AuthLayout>
+    <h2>欢迎回来</h2>
+    <p class="hint">使用校园账号登录，进入资源服务台</p>
+    <form @submit.prevent="submit">
+      <div class="auth-field">
+        <label for="username">用户名</label>
+        <div class="input-wrap">
+          <Icon name="user" />
+          <input id="username" v-model="form.username" autocomplete="username" placeholder="请输入用户名" required />
+        </div>
       </div>
-      <div class="seat-map" aria-hidden="true">
-        <span
-          v-for="n in 72"
-          :key="n"
-          class="seat-cell"
-          :class="{ filled: filledSeats.has(n) }"
-        ></span>
-      </div>
-    </section>
-
-    <section class="login-panel">
-      <div class="login-card">
-        <h2>登录</h2>
-        <p class="hint">使用校园账号进入资源服务台。</p>
-        <form @submit.prevent="submit">
-          <label>
-            用户名
-            <input v-model="form.username" autocomplete="username" />
-          </label>
-          <label>
-            密码
-            <input v-model="form.password" type="password" autocomplete="current-password" />
-          </label>
-          <p v-if="error" class="error">{{ error }}</p>
-          <button type="submit" :disabled="loading">
-            {{ loading ? '正在登录' : '进入服务台' }}
+      <div class="auth-field">
+        <label for="password">密码</label>
+        <div class="input-wrap">
+          <Icon name="lock" />
+          <input id="password" v-model="form.password" :type="showPassword ? 'text' : 'password'"
+            autocomplete="current-password" placeholder="请输入密码" required />
+          <button class="link" type="button" :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+            @click="showPassword = !showPassword">
+            <Icon :name="showPassword ? 'hidden' : 'eye'" />
           </button>
-        </form>
-        <p class="auth-switch">
-          还没有账号？
-          <RouterLink to="/register">提交注册申请</RouterLink>
-        </p>
-        <p class="hint" style="margin-top: 1.4rem">
-          演示账号：student1 / roomadmin1 / ops1 / repair1 / admin，密码 ChangeMe123!
-        </p>
+        </div>
       </div>
-    </section>
-  </div>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <button type="submit" :disabled="loading">
+        {{ loading ? '正在登录…' : '进入服务台' }} <Icon name="arrow" />
+      </button>
+    </form>
+    <p class="auth-switch">还没有账号？ <RouterLink to="/register">提交注册申请</RouterLink></p>
+    <details class="demo-accounts">
+      <summary>演示账号 <Icon name="down" /></summary>
+      <p class="hint">点击角色填入用户名，默认密码为 ChangeMe123!</p>
+      <div class="actions">
+        <button v-for="(label, account) in demoAccounts" :key="account" class="secondary"
+          :title="account" :aria-pressed="form.username === account" @click="form.username = account">
+          {{ label }}
+        </button>
+      </div>
+    </details>
+  </AuthLayout>
 </template>

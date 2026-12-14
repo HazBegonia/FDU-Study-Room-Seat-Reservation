@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 
+import Icon from '../components/Icon.vue'
 import { dApi, errorMessage, m1Api } from '../lib/http'
 import {
   endOfDayIso,
@@ -62,6 +63,7 @@ const bookings = ref<Booking[]>([])
 const error = ref('')
 const message = ref('')
 const loading = ref(false)
+const searched = ref(false)
 const checkinCodes = reactive<Record<number, string>>({})
 const checkinCode = ref<CheckinCode | null>(null)
 
@@ -139,6 +141,7 @@ watch(
 watch(departmentFilter, async () => {
   error.value = ''
   seats.value = []
+  searched.value = false
   selectedSeatId.value = null
   try {
     await loadSpaces()
@@ -183,11 +186,13 @@ async function searchSeats() {
   error.value = ''
   message.value = ''
   loading.value = true
+  searched.value = false
   try {
     const response = await m1Api.get(`/api/v1/spaces/${form.spaceId}/seats`, {
       params: params(),
     })
     seats.value = response.data.items
+    searched.value = true
     if (!seats.value.some((seat) => seat.id === selectedSeatId.value)) {
       selectedSeatId.value = seats.value[0]?.id ?? null
     }
@@ -322,8 +327,8 @@ onMounted(async () => {
   <div>
     <template v-if="canBook">
     <div class="card">
-      <h2>搜索可预约座位</h2>
-      <div class="row">
+      <h2><Icon name="search" />搜索可预约座位</h2>
+      <div class="row seat-filters">
         <label class="field">
           院系
           <select v-model="departmentFilter">
@@ -370,15 +375,17 @@ onMounted(async () => {
             <option value="ordinary">普通座位</option>
           </select>
         </label>
-        <button :disabled="loading || !form.spaceId" @click="searchSeats">搜索</button>
+        <button :disabled="loading || !form.spaceId" @click="searchSeats">
+          <Icon name="search" />{{ loading ? '搜索中…' : '搜索' }}
+        </button>
       </div>
       <p v-if="error" class="error">{{ error }}</p>
       <p v-if="message" class="success">{{ message }}</p>
     </div>
 
     <div class="card">
-      <h2>可预约座位</h2>
-      <div v-if="seats.length > 0" class="row" style="margin-bottom: 1rem">
+      <h2><Icon name="m1" />可预约座位 <span v-if="searched" class="badge">{{ seats.length }}</span></h2>
+      <div v-if="searched && seats.length" class="row" style="margin-bottom: 1rem">
         <label class="field">
           座位号
           <select v-model.number="selectedSeatId">
@@ -389,10 +396,15 @@ onMounted(async () => {
         </label>
         <button @click="bookSelected">预约所选座位</button>
       </div>
-      <p v-if="seats.length === 0" class="hint">还没有搜索结果，选择时间后点击“搜索”。</p>
-      <div class="grid">
-        <div v-for="seat in seats" :key="seat.id" class="seat">
-          <strong>{{ seat.code }}</strong>
+      <div v-if="!searched || !seats.length" class="empty-seats" role="status">
+        <Icon name="m1" />
+        <span v-if="loading">正在查询可用座位…</span>
+        <span v-else-if="searched">没有符合条件的座位，试试其他时段或自习室。</span>
+        <span v-else>选择自习室和时段，点击搜索查看可用座位。</span>
+      </div>
+      <div v-else class="grid">
+        <div v-for="seat in seats" :key="seat.id" class="seat" :class="{ selected: selectedSeatId === seat.id }">
+          <strong><Icon name="m1" />{{ seat.code }}</strong>
           <div class="tag-row">
             <span v-if="seat.socket_types.length === 0" class="badge">普通座位</span>
             <span
@@ -403,13 +415,13 @@ onMounted(async () => {
               {{ socketLabel(type) }}
             </span>
           </div>
-          <button @click="book(seat)">预约</button>
+          <button class="secondary" :aria-label="`预约 ${seat.code}`" @click="book(seat)">预约</button>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h2>我的预约</h2>
+      <h2><Icon name="calendar" />我的预约</h2>
       <table>
         <thead>
           <tr>

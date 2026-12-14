@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import { dApi, errorMessage, m1Api, m2Api, m3Api } from '../lib/http'
 import { endOfDayIso, localDateTime, today, toIso } from '../lib/format'
-import { useAuthStore } from '../stores/auth'
+import Icon from '../components/Icon.vue'
 
 interface SpaceStat {
   space_id: number
@@ -31,7 +31,6 @@ interface ChartItem {
   color: string
 }
 
-const auth = useAuthStore()
 const spaces = ref<SpaceStat[]>([])
 const spacesCatalog = ref<Space[]>([])
 const applications = ref<Application[]>([])
@@ -50,11 +49,11 @@ const applicationLabels: Record<string, string> = {
 }
 
 const applicationColors: Record<string, string> = {
-  PENDING: '#1f4e79',
-  APPROVED: '#3f6653',
-  REJECTED: '#9b2c2c',
-  EXPIRED: '#8a5a12',
-  CANCELLED: '#8d9b99',
+  PENDING: '#5954e7',
+  APPROVED: '#15b89b',
+  REJECTED: '#ed527e',
+  EXPIRED: '#ffb34a',
+  CANCELLED: '#a8b2ce',
 }
 
 const orderLabels: Record<string, string> = {
@@ -68,13 +67,13 @@ const orderLabels: Record<string, string> = {
 }
 
 const orderColors: Record<string, string> = {
-  REPORTED: '#1f4e79',
-  ASSIGNED: '#4b6b8a',
-  IN_PROGRESS: '#8a5a12',
-  COMPLETED: '#6b7f5e',
-  ACCEPTED: '#3f6653',
-  RATED: '#2f5d50',
-  CANCELLED: '#8d9b99',
+  REPORTED: '#5954e7',
+  ASSIGNED: '#4099ef',
+  IN_PROGRESS: '#ffb34a',
+  COMPLETED: '#b682f4',
+  ACCEPTED: '#15b89b',
+  RATED: '#157a83',
+  CANCELLED: '#a8b2ce',
 }
 
 function dateOffset(days: number): string {
@@ -90,7 +89,7 @@ function spaceLabel(id: number): string {
 function donutGradient(items: ChartItem[]): string {
   const visible = items.filter((item) => item.value > 0)
   const total = visible.reduce((sum, item) => sum + item.value, 0)
-  if (total === 0) return '#dfe6e3'
+  if (total === 0) return '#edf0fc'
   let accumulated = 0
   const parts = visible.map((item) => {
     const start = (accumulated / total) * 100
@@ -174,7 +173,7 @@ onMounted(load)
 <template>
   <div>
     <div class="card">
-      <h2>运营概览</h2>
+      <h2><Icon name="calendar" />预约统计时段</h2>
       <div class="row">
         <label class="field">
           开始日期
@@ -185,25 +184,28 @@ onMounted(load)
           <input v-model="to" type="date" />
         </label>
         <button :disabled="loading" @click="load">{{ loading ? '加载中' : '刷新' }}</button>
-        <span class="hint">当前账号：{{ auth.user?.display_name }}</span>
       </div>
       <p v-if="error" class="error">{{ error }}</p>
     </div>
 
     <div class="stat-strip">
       <div class="stat-cell">
+        <Icon name="calendar" />
         <span>预约总数</span>
         <strong>{{ totalBookings }}</strong>
       </div>
       <div class="stat-cell">
+        <Icon name="alert" />
         <span>违约记录</span>
         <strong>{{ totalViolations }}</strong>
       </div>
       <div class="stat-cell">
+        <Icon name="m2" />
         <span>待审批申请</span>
         <strong>{{ pendingApplications }}</strong>
       </div>
       <div class="stat-cell">
+        <Icon name="m3" />
         <span>未完结工单</span>
         <strong>{{ openOrders }}</strong>
       </div>
@@ -230,7 +232,9 @@ onMounted(load)
       <div class="card">
         <h2>整教室申请状态</h2>
         <div class="donut-wrap">
-          <div class="donut" :style="{ background: applicationDonut }" aria-hidden="true"></div>
+          <div class="donut" :style="{ background: applicationDonut }">
+            <strong>{{ applications.length }}<small>份申请</small></strong>
+          </div>
           <ul class="legend">
             <li v-for="item in applicationBars" :key="item.key">
               <span class="legend-dot" :style="{ background: item.color }"></span>
@@ -244,7 +248,9 @@ onMounted(load)
       <div class="card">
         <h2>报修工单状态</h2>
         <div class="donut-wrap">
-          <div class="donut" :style="{ background: orderDonut }" aria-hidden="true"></div>
+          <div class="donut" :style="{ background: orderDonut }">
+            <strong>{{ orders.length }}<small>张工单</small></strong>
+          </div>
           <ul class="legend">
             <li v-for="item in orderBars" :key="item.key">
               <span class="legend-dot" :style="{ background: item.color }"></span>

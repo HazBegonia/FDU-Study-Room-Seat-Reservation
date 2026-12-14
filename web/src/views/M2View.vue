@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icon from '../components/Icon.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import { dApi, errorMessage, m2Api } from '../lib/http'
@@ -168,8 +169,8 @@ onMounted(async () => {
   <div>
     <template v-if="canApply">
     <div class="card">
-      <h2>提交整教室申请</h2>
-      <div class="row">
+      <h2><Icon name="m2" />提交整教室申请</h2>
+      <div class="row room-form">
         <label class="field">
           空间
           <select v-model.number="form.spaceId">
@@ -196,7 +197,7 @@ onMounted(async () => {
         </label>
         <label class="field">
           用途
-          <input v-model="form.purpose" />
+          <input v-model="form.purpose" placeholder="例如：小组研讨" />
         </label>
         <label class="field">
           人数

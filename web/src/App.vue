@@ -2,7 +2,8 @@
 import { computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { allowedModules, MODULES } from './lib/access'
+import Icon from './components/Icon.vue'
+import { allowedModules, MODULES, type ModuleKey } from './lib/access'
 import { roleLabel } from './lib/roles'
 import { useAuthStore } from './stores/auth'
 
@@ -10,19 +11,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const pageTitle = computed(() => {
-  const titles: Record<string, string> = {
-    '/dashboard': '运营概览',
-    '/m1': '自习座位',
-    '/m2': '整教室申请',
-    '/m3': '物业报修',
-    '/admin/users': '账号管理',
-    '/admin/catalog': '空间配置',
-    '/admin/roles': '角色权限',
-    '/notifications': '通知',
-  }
-  return titles[route.path] ?? '校园资源服务'
-})
+const pageTitle = computed(() => MODULES[route.meta.module as ModuleKey]?.label ?? '校园资源服务')
 
 const pageSub = computed(() => {
   const isStudent = auth.roles.has('student')
@@ -49,12 +38,9 @@ const pageSub = computed(() => {
   return ''
 })
 
-const userLabel = computed(() => {
-  const user = auth.user
-  if (!user) return '用户'
-  const role = user.roles[0]
-  if (!role) return user.display_name
-  return `${user.display_name} · ${roleLabel(role.code, role.name)}`
+const userRole = computed(() => {
+  const role = auth.user?.roles[0]
+  return role ? roleLabel(role.code, role.name) : ''
 })
 
 const navModules = computed(() =>
@@ -79,31 +65,31 @@ function logout() {
 </script>
 
 <template>
-  <div v-if="auth.token" class="app-shell">
+  <div v-if="auth.token && !route.meta.public" class="app-shell">
     <aside class="rail">
       <div class="brand-block">
-        <span class="brand-mark">校</span>
+        <img src="./brand.svg" alt="" width="42" height="42" />
         <div>
-          <strong>校园资源</strong>
-          <span>服务平台</span>
+          <strong>校园资源服务</strong>
+          <small>FUDAN UNIVERSITY</small>
         </div>
       </div>
-      <nav class="rail-nav">
+      <nav class="rail-nav" aria-label="校园服务">
         <RouterLink v-for="item in navModules" :key="item.key" :to="item.path">
-          {{ item.label }}
+          <Icon :name="item.key" />{{ item.label }}
         </RouterLink>
       </nav>
-      <div class="rail-foot">2026 秋 · 资源服务台</div>
+      <div class="rail-foot">
+        <span class="avatar" aria-hidden="true">{{ auth.user?.display_name.slice(0, 1) }}</span>
+        <div><strong>{{ auth.user?.display_name }}</strong><small>{{ userRole }}</small></div>
+        <button class="link" aria-label="退出登录" title="退出登录" @click="logout"><Icon name="exit" /></button>
+      </div>
     </aside>
     <div class="workspace">
       <header class="masthead">
         <div>
-          <div class="masthead-title">{{ pageTitle }}</div>
-          <div class="masthead-sub">{{ pageSub }}</div>
-        </div>
-        <div class="masthead-user">
-          <span>{{ userLabel }}</span>
-          <button class="link" @click="logout">退出</button>
+          <h1>{{ pageTitle }}</h1>
+          <p>{{ pageSub }}</p>
         </div>
       </header>
       <main class="content">

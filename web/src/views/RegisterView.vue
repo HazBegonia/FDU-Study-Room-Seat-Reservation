@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 
+import AuthLayout from '../components/AuthLayout.vue'
 import { dApi, errorMessage } from '../lib/http'
 import { assessPassword, isValidUsername } from '../lib/registration'
 
@@ -93,48 +94,7 @@ function startOver() {
 </script>
 
 <template>
-  <div class="register-page">
-    <section class="register-visual">
-      <div class="login-kicker">复旦大学 · 校园资源服务</div>
-
-      <div class="register-headline">
-        <h1>申请一个<br />校园身份</h1>
-        <p>
-          提交信息后由管理员审核。审核通过后，即可预约自习座位、申请整教室，并提交物业报修。
-        </p>
-      </div>
-
-      <ol class="register-steps">
-        <li>
-          <span>01</span>
-          <div>
-            <strong>填写资料</strong>
-            <p>使用学号或常用账号，选择所在院系。</p>
-          </div>
-        </li>
-        <li>
-          <span>02</span>
-          <div>
-            <strong>等待审核</strong>
-            <p>管理员核对身份与院系信息，通常在一个工作日内处理。</p>
-          </div>
-        </li>
-        <li>
-          <span>03</span>
-          <div>
-            <strong>开始使用</strong>
-            <p>审核通过后使用同一账号密码登录。</p>
-          </div>
-        </li>
-      </ol>
-
-      <div class="register-foot">
-        已有账号？<RouterLink to="/login">返回登录</RouterLink>
-      </div>
-    </section>
-
-    <section class="login-panel register-panel">
-      <div class="login-card register-card">
+  <AuthLayout register>
         <template v-if="submitted">
           <div class="register-success">
             <span class="register-success-mark">已提交</span>
@@ -227,7 +187,7 @@ function startOver() {
               />
             </label>
 
-            <p v-if="error" class="error">{{ error }}</p>
+            <p v-if="error" class="error" role="alert">{{ error }}</p>
 
             <button type="submit" :disabled="loading">
               {{ loading ? '正在提交' : '提交注册申请' }}
@@ -239,7 +199,5 @@ function startOver() {
             <RouterLink to="/login">直接登录</RouterLink>
           </p>
         </template>
-      </div>
-    </section>
-  </div>
+  </AuthLayout>
 </template>

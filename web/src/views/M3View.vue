@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icon from '../components/Icon.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import { dApi, errorMessage, m3Api } from '../lib/http'
@@ -242,8 +243,8 @@ onMounted(async () => {
   <div>
     <template v-if="canReport">
     <div class="card">
-      <h2>上报故障</h2>
-      <div class="row">
+      <h2><Icon name="m3" />上报故障</h2>
+      <div class="row repair-form">
         <label class="field">
           空间
           <select v-model.number="form.spaceId">
@@ -261,7 +262,7 @@ onMounted(async () => {
             </option>
           </select>
         </label>
-        <label class="field" style="flex: 1">
+        <label class="field">
           故障描述
           <input v-model="form.description" placeholder="例如：插座无法通电" />
         </label>
