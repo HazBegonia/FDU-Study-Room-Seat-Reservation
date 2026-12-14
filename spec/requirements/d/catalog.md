@@ -43,12 +43,14 @@ source: openspec/changes/add-common-layer-foundation/specs/common-space-catalog/
 - 开放规则包含业务时区、适用日期和开放时段。
 - 周期规则、特殊日期和跨日边界的优先级在共享契约中明确。
 - 没有有效规则时不默认开放。
+- 新建空间时由系统自动写入默认开放规则：周一至周五 08:00–22:00，周六、周日 09:00–21:00；管理员可通过 `PUT /api/v1/spaces/{id}/open-rules` 覆盖。
 
 **验收标准**
 
 - Given 某日期配置为关闭，When 查询开放信息，Then 所有消费者得到关闭结果。
 - Given 目标日期没有规则，When 查询，Then 不得解释为全天开放。
 - Given 跨日开放规则，When 查询相邻日期，Then 边界处理一致。
+- Given 管理员创建新空间，When 查询开放规则，Then 返回 7 条默认规则（周一至周五 08:00–22:00，周六、周日 09:00–21:00）。
 
 **关联 API**：`GET /api/v1/spaces/{id}/open-rules`、`PUT /api/v1/spaces/{id}/open-rules`
 

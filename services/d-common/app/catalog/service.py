@@ -16,6 +16,10 @@ from app.shared.errors import ApiError
 
 SOCKET_TYPES = {"fixed", "rail"}
 CATEGORIES = {"public", "department"}
+DEFAULT_OPEN_RULES: tuple[tuple[int, str, str], ...] = tuple(
+    [(weekday, "08:00", "22:00") for weekday in range(1, 6)]
+    + [(weekday, "09:00", "21:00") for weekday in (6, 7)]
+)
 
 
 def list_spaces(
@@ -44,6 +48,18 @@ def get_space(db: Session, space_id: int) -> Space:
     return space
 
 
+def add_default_open_rules(db: Session, space_id: int) -> None:
+    for weekday, open_time, close_time in DEFAULT_OPEN_RULES:
+        db.add(
+            SpaceOpenRule(
+                space_id=space_id,
+                weekday=weekday,
+                open_time=open_time,
+                close_time=close_time,
+            )
+        )
+
+
 def create_space(db: Session, payload: CreateSpaceRequest) -> Space:
     if payload.category not in CATEGORIES:
         raise ApiError(422, "INVALID_CATEGORY", "空间类型只能是 public 或 department")
@@ -58,6 +74,8 @@ def create_space(db: Session, payload: CreateSpaceRequest) -> Space:
         category=payload.category,
     )
     db.add(space)
+    db.flush()
+    add_default_open_rules(db, space.id)
     db.commit()
     db.refresh(space)
     return space

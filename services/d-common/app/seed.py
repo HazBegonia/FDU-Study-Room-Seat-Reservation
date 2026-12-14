@@ -2,6 +2,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.catalog.models import Seat, Space, SpaceOpenRule
+from app.catalog.service import add_default_open_rules
 from app.identity.models import (
     Department,
     Permission,
@@ -343,24 +344,7 @@ def _ensure_open_rules(db: Session, space: Space) -> None:
     exists = db.scalar(select(SpaceOpenRule.id).where(SpaceOpenRule.space_id == space.id))
     if exists is not None:
         return
-    for weekday in range(1, 6):
-        db.add(
-            SpaceOpenRule(
-                space_id=space.id,
-                weekday=weekday,
-                open_time="08:00",
-                close_time="22:00",
-            )
-        )
-    for weekday in (6, 7):
-        db.add(
-            SpaceOpenRule(
-                space_id=space.id,
-                weekday=weekday,
-                open_time="09:00",
-                close_time="21:00",
-            )
-        )
+    add_default_open_rules(db, space.id)
 
 
 def main() -> None:

@@ -190,3 +190,26 @@ def test_open_rules_are_seeded_and_validated(client):
     )
     assert invalid.status_code == 422
     assert invalid.json()["code"] == "INVALID_OPEN_RULE"
+
+
+def test_create_space_adds_default_open_rules(client):
+    token = login(client, "roomadmin1")
+    created = client.post(
+        "/api/v1/spaces",
+        headers=_auth(token),
+        json={"code": "TEST-RULES", "name": "默认规则测试", "category": "public"},
+    )
+    assert created.status_code == 201, created.text
+    space_id = created.json()["id"]
+
+    rules = client.get(f"/api/v1/spaces/{space_id}/open-rules", headers=_auth(token))
+    assert rules.status_code == 200
+    assert rules.json()["rules"] == [
+        {"weekday": 1, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
+        {"weekday": 2, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
+        {"weekday": 3, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
+        {"weekday": 4, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
+        {"weekday": 5, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
+        {"weekday": 6, "open_time": "09:00", "close_time": "21:00", "valid_from": None, "valid_to": None},
+        {"weekday": 7, "open_time": "09:00", "close_time": "21:00", "valid_from": None, "valid_to": None},
+    ]
