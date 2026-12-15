@@ -204,12 +204,14 @@ def test_create_space_adds_default_open_rules(client):
 
     rules = client.get(f"/api/v1/spaces/{space_id}/open-rules", headers=_auth(token))
     assert rules.status_code == 200
-    assert rules.json()["rules"] == [
-        {"weekday": 1, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
-        {"weekday": 2, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
-        {"weekday": 3, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
-        {"weekday": 4, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
-        {"weekday": 5, "open_time": "08:00", "close_time": "22:00", "valid_from": None, "valid_to": None},
-        {"weekday": 6, "open_time": "09:00", "close_time": "21:00", "valid_from": None, "valid_to": None},
-        {"weekday": 7, "open_time": "09:00", "close_time": "21:00", "valid_from": None, "valid_to": None},
+    body = rules.json()["rules"]
+    assert [
+        (rule["weekday"], rule["open_time"], rule["close_time"]) for rule in body
+    ] == [
+        (weekday, "08:00", "22:00") for weekday in range(1, 6)
+    ] + [
+        (weekday, "09:00", "21:00") for weekday in (6, 7)
     ]
+    assert all(
+        rule["valid_from"] is None and rule["valid_to"] is None for rule in body
+    )
