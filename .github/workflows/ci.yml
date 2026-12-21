@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   d-common:
     runs-on: ubuntu-latest
@@ -12,6 +15,8 @@ jobs:
         working-directory: services/d-common
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -24,7 +29,12 @@ jobs:
       - name: Type check
         run: mypy app
       - name: Test
-        run: pytest
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          pytest --cov=app --cov-report=term
+          coverage report --include='app/identity/*,app/catalog/*,app/notification/*,app/audit/*' --fail-under=80
+          bash ../../deploy/github-actions/coverage.sh
 
   m1-seat-booking:
     runs-on: ubuntu-latest
@@ -33,6 +43,8 @@ jobs:
         working-directory: services/m1-seat-booking
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -45,7 +57,12 @@ jobs:
       - name: Type check
         run: mypy app
       - name: Test
-        run: pytest
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          pytest --cov=app --cov-report=term
+          coverage report --include='app/booking/*' --fail-under=80
+          bash ../../deploy/github-actions/coverage.sh
 
   m2-room-booking:
     runs-on: ubuntu-latest
@@ -54,6 +71,8 @@ jobs:
         working-directory: services/m2-room-booking
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -66,7 +85,12 @@ jobs:
       - name: Type check
         run: mypy app
       - name: Test
-        run: pytest
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          pytest --cov=app --cov-report=term
+          coverage report --include='app/application/*' --fail-under=80
+          bash ../../deploy/github-actions/coverage.sh
 
   m3-repair:
     runs-on: ubuntu-latest
@@ -75,6 +99,8 @@ jobs:
         working-directory: services/m3-repair
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -87,7 +113,12 @@ jobs:
       - name: Type check
         run: mypy app
       - name: Test
-        run: pytest
+        env:
+          DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          pytest --cov=app --cov-report=term
+          coverage report --include='app/order/*' --fail-under=80
+          bash ../../deploy/github-actions/coverage.sh
 
   web:
     runs-on: ubuntu-latest
@@ -105,10 +136,13 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: Lint
+        run: npm run lint
       - name: Test
         run: npm test
 
   integration:
+    needs: [d-common, m1-seat-booking, m2-room-booking, m3-repair, web]
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -149,9 +183,16 @@ jobs:
         run: pytest tests/integration -q
 
   compose:
+    needs: [integration]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - name: Build and start
         run: docker compose -f deploy/docker/docker-compose.yml up -d --build
       - name: Wait for health
@@ -177,6 +218,35 @@ jobs:
         run: pip install httpx
       - name: Compose smoke test
         run: python tests/integration/compose_smoke.py
+      - name: Replay migrations on disposable CI volumes only
+        run: |
+          stack=(docker compose -f deploy/docker/docker-compose.yml)
+          "${stack[@]}" stop web m3-repair m2-room-booking m1-seat-booking d-common
+          for service in d-common m1-seat-booking m2-room-booking m3-repair; do
+            migrate=("${stack[@]}" run --rm --no-deps -T "$service" alembic -c "services/$service/alembic.ini")
+            "${migrate[@]}" downgrade base
+            "${migrate[@]}" upgrade head
+          done
+          for pass in 1 2; do
+            "${stack[@]}" run --rm --no-deps -T d-common python -m app.seed
+          done
+          "${stack[@]}" up -d --wait --wait-timeout 180 --no-build
+          for port in 8000 8001 8002 8003 5173; do
+            curl -fsS --retry 30 --retry-connrefused --retry-delay 2 "http://127.0.0.1:$port/health" >/dev/null
+          done
+          python tests/integration/compose_smoke.py
+      - name: Publish the tested image IDs on main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash deploy/github-actions/publish.sh
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: campus-release-${{ github.run_attempt }}
+          path: release.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Show compose logs on failure
         if: failure()
         run: docker compose -f deploy/docker/docker-compose.yml logs --no-color
