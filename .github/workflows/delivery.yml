@@ -1,0 +1,39 @@
+name: ECS delivery
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  actions: read
+  packages: read
+  issues: read
+
+jobs:
+  deliver:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request
+      && startsWith(github.event.comment.body, '/approve '))
+    concurrency:
+      group: ${{ github.event_name == 'workflow_run' && 'test-campus' || 'production-campus' }}
+      cancel-in-progress: false
+    runs-on: [self-hosted, campus-delivery]
+    timeout-minutes: 25
+    steps:
+      - name: Request deployment through the restricted local socket
+        env:
+          JOB_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ github.event.workflow_run.id }}
+          COMMENT: ${{ github.event.comment.id }}
+        run: |
+          set -euo pipefail
+          printf '%s\n%s\n%s\n' "$JOB_TOKEN" "$CI_RUN" "$COMMENT" |
+            curl --fail-with-body --silent --show-error --max-time 1400 \
+              --unix-socket /run/campus-delivery/request.sock --data-binary @- \
+              http://localhost/deploy | tee -a "$GITHUB_STEP_SUMMARY"
