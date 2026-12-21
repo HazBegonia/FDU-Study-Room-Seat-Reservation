@@ -52,9 +52,6 @@ const form = reactive({
   priority: 'NORMAL',
 })
 
-const isStaff = computed(
-  () => auth.roles.has('repair_staff') || auth.roles.has('super_admin'),
-)
 const isAdmin = computed(() => auth.roles.has('super_admin'))
 
 const canReport = computed(() => auth.roles.has('student'))
