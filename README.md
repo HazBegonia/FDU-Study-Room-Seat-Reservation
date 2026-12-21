@@ -24,6 +24,8 @@ Compose 会自动创建四个数据库、执行迁移和 D 的种子，并构建
 
 华为云按需 ECS 的单机演示部署使用独立配置，步骤见 [云端部署说明](deploy/docker/cloud/README.md)。
 
+单台服务器同时运行测试和生产环境时，请参阅 [单机 CI/CD 操作与验收](docs/单机CI-CD.md)。GitHub 工作流位于 `.github/workflows/`，服务端的发布程序和 systemd 配置位于 `deploy/github-actions/`。
+
 如果本机 3306 端口已被 MySQL 占用，先停止本机 MySQL，或把 compose 的端口改成 `3307:3306`。
 
 ### 方式二：本地原生开发
