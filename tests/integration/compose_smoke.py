@@ -1,18 +1,23 @@
 """Smoke test against the docker compose stack.
 
-The compose stack must already be running on ports 8000-8003.
+Use the local Compose ports or an isolated test deployment's Web proxy.
 """
 
-import sys
-from datetime import datetime, timedelta, timezone
+import os
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
 
-D_URL = "http://127.0.0.1:8000"
-M1_URL = "http://127.0.0.1:8001"
-M2_URL = "http://127.0.0.1:8002"
-M3_URL = "http://127.0.0.1:8003"
+if os.getenv("CAMPUS_SMOKE") == "test":
+    base = "http://web/svc"
+    D_URL, M1_URL, M2_URL, M3_URL = (f"{base}/{s}" for s in ("d", "m1", "m2", "m3"))
+    PASSWORD = os.environ["D_SEED_ADMIN_PASSWORD"]
+    SERVICE_TOKEN = os.environ["M2_TOKEN"]
+else:
+    D_URL, M1_URL, M2_URL, M3_URL = (f"http://127.0.0.1:{p}" for p in range(8000, 8004))
+    PASSWORD = "ChangeMe123!"
+    SERVICE_TOKEN = "dev-m2-token"
 
 
 def fail(message: str) -> None:
@@ -23,11 +28,11 @@ def fail(message: str) -> None:
 def login(username: str) -> str:
     response = httpx.post(
         f"{D_URL}/api/v1/auth/login",
-        json={"username": username, "password": "ChangeMe123!"},
+        json={"username": username, "password": PASSWORD},
         timeout=10,
     )
     if response.status_code != 200:
-        fail(f"login {username}: {response.text}")
+        fail(f"login {username}: HTTP {response.status_code}")
     return response.json()["token"]
 
 
@@ -42,15 +47,15 @@ def future_slot(days: int = 2, hour: int = 10) -> tuple[str, str]:
     )
     end = start + timedelta(hours=2)
     return (
-        start.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
-        end.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
+        start.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+        end.astimezone(UTC).isoformat().replace("+00:00", "Z"),
     )
 
 
 def availability(start: str, end: str) -> dict:
     response = httpx.get(
         f"{M1_URL}/internal/v1/spaces/1/availability",
-        headers={"X-Service-Token": "dev-m2-token"},
+        headers={"X-Service-Token": SERVICE_TOKEN},
         params={"start_at": start, "end_at": end},
         timeout=10,
     )
@@ -120,7 +125,10 @@ def main() -> None:
         headers=auth(room_admin),
         timeout=10,
     )
-    if cancelled.status_code != 200 or availability(start, end)["available"] is not True:
+    if (
+        cancelled.status_code != 200
+        or availability(start, end)["available"] is not True
+    ):
         fail("M2 cancel did not release the space")
 
     order = httpx.post(

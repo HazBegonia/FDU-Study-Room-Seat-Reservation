@@ -23,6 +23,7 @@ services:
       start_period: 30s
 
   d-common:
+    image: ${D_IMAGE:-campus-demo-d-common}
     build:
       context: ../../..
       dockerfile: services/d-common/Dockerfile
@@ -30,6 +31,7 @@ services:
     environment:
       D_DATABASE_URL: mysql+pymysql://d_user:${D_DB_PASSWORD:?required}@mysql:3306/campus_d?charset=utf8mb4
       D_SERVICE_TOKENS: ${D_TOKEN:?required},${M1_TOKEN:?required},${M2_TOKEN:?required},${M3_TOKEN:?required}
+      D_VERSION: ${CAMPUS_VERSION:-0.1.0}
       D_SESSION_TTL_MINUTES: "480"
       D_SEED_ADMIN_PASSWORD: ${D_SEED_ADMIN_PASSWORD:?required}
       D_ENABLE_SCHEDULER: "true"
@@ -45,6 +47,7 @@ services:
       start_period: 60s
 
   m1-seat-booking:
+    image: ${M1_IMAGE:-campus-demo-m1-seat-booking}
     build:
       context: ../../..
       dockerfile: services/m1-seat-booking/Dockerfile
@@ -54,6 +57,7 @@ services:
       M1_D_BASE_URL: http://d-common:8000
       M1_D_SERVICE_TOKEN: ${M1_TOKEN:?required}
       M1_SERVICE_TOKENS: ${M2_TOKEN:?required},${M3_TOKEN:?required}
+      M1_VERSION: ${CAMPUS_VERSION:-0.1.0}
       M1_MAX_BOOKING_HOURS: "4"
       M1_CHECKIN_WINDOW_MINUTES: "15"
       M1_ENABLE_SCHEDULER: "true"
@@ -70,6 +74,7 @@ services:
       start_period: 60s
 
   m2-room-booking:
+    image: ${M2_IMAGE:-campus-demo-m2-room-booking}
     build:
       context: ../../..
       dockerfile: services/m2-room-booking/Dockerfile
@@ -80,6 +85,7 @@ services:
       M2_D_SERVICE_TOKEN: ${M2_TOKEN:?required}
       M2_M1_BASE_URL: http://m1-seat-booking:8001
       M2_M1_SERVICE_TOKEN: ${M2_TOKEN:?required}
+      M2_VERSION: ${CAMPUS_VERSION:-0.1.0}
       M2_APPROVAL_TIMEOUT_HOURS: "24"
       M2_ENABLE_SCHEDULER: "true"
       M2_SCHEDULER_INTERVAL_SECONDS: "60"
@@ -98,6 +104,7 @@ services:
       start_period: 60s
 
   m3-repair:
+    image: ${M3_IMAGE:-campus-demo-m3-repair}
     build:
       context: ../../..
       dockerfile: services/m3-repair/Dockerfile
@@ -108,6 +115,7 @@ services:
       M3_D_SERVICE_TOKEN: ${M3_TOKEN:?required}
       M3_M1_BASE_URL: http://m1-seat-booking:8001
       M3_M1_SERVICE_TOKEN: ${M3_TOKEN:?required}
+      M3_VERSION: ${CAMPUS_VERSION:-0.1.0}
       M3_ASSIGN_TIMEOUT_HOURS: "24"
       M3_PROCESS_TIMEOUT_HOURS: "48"
       M3_ENABLE_SCHEDULER: "true"
@@ -127,6 +135,7 @@ services:
       start_period: 60s
 
   web:
+    image: ${WEB_IMAGE:-campus-demo-web}
     build:
       context: ../../../web
       dockerfile: Dockerfile
@@ -141,7 +150,7 @@ services:
       m3-repair:
         condition: service_healthy
     ports:
-      - "80:80"
+      - "${CAMPUS_BIND:-80}:80"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
       interval: 10s
