@@ -1,0 +1,70 @@
+name: Request production release or rollback
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [release, rollback]
+        required: true
+      tag:
+        description: Existing release tag (v1.2.3)
+        required: true
+      run:
+        description: Main CI run ID successfully tested on the ECS
+        required: true
+      previous:
+        description: Currently deployed commit or tag for the change summary
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  request:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Show changes and request a separate approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OP: ${{ inputs.operation }}
+          TAG: ${{ inputs.tag }}
+          RUN: ${{ inputs.run }}
+          PREVIOUS: ${{ inputs.previous }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$RUN" =~ ^[0-9]+$ ]]
+          [[ "$PREVIOUS" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+|[a-f0-9]{7,40})$ ]]
+          sha=$(git rev-parse "refs/tags/$TAG^{commit}")
+          previous=$(git rev-parse "$PREVIOUS^{commit}")
+          metadata=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN")
+          jq -e --arg sha "$sha" '.head_sha==$sha and .head_branch=="main" and .conclusion=="success" and .path==".github/workflows/ci.yml"' <<<"$metadata"
+          attempt=$(jq -r .run_attempt <<<"$metadata")
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" |
+            jq -er --arg name "campus-release-$attempt" '.artifacts[] | select(.name==$name) | .id')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" >manifest.zip
+          unzip -p manifest.zip release.json >manifest.json
+          jq -e --arg sha "$sha" '.sha==$sha and (.images|length)==5' manifest.json
+          {
+            echo "Requested by: $GITHUB_ACTOR"
+            echo "Previous: $previous"
+            echo "Target: $sha"
+            echo "CI: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN"
+            echo '### Images'
+            jq -r '.images[] | "- `" + . + "`"' manifest.json
+            echo '### Commits and schema changes'
+            echo '```'
+            git log --format='%h %s' "$previous...$sha"
+            git diff --name-status "$previous" "$sha" -- migrations/
+            echo '```'
+            echo "An authorized reviewer other than the requester can comment:"
+            printf '`/approve %s %s %s %s %s`\n' "$OP" "$TAG" "$RUN" "$artifact" "$sha"
+          } >request.md
+          cat request.md >> "$GITHUB_STEP_SUMMARY"
+          gh issue create --title "Campus $OP $TAG from CI $RUN" --body-file request.md

@@ -1,0 +1,14 @@
+[Unit]
+Description=Validate and process a single campus deployment request
+After=docker.service
+Requires=docker.service
+
+[Service]
+ExecStart=/usr/bin/python3 -B /opt/campus-delivery/deploy/github-actions/receiver.py
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+RuntimeMaxSec=1450

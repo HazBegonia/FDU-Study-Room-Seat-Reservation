@@ -1,0 +1,36 @@
+[Unit]
+Description=Restricted Actions runner for campus deployment requests
+After=network-online.target campus-delivery.socket
+Wants=network-online.target campus-delivery.socket
+
+[Service]
+User=campus-runner
+Group=campus-runner
+WorkingDirectory=/var/lib/campus-runner
+Environment=HOME=/var/lib/campus-runner
+ExecStart=/var/lib/campus-runner/runsvc.sh
+Restart=always
+RestartSec=15
+KillMode=control-group
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/campus-runner
+InaccessiblePaths=-/run/docker.sock -/run/containerd -/opt/campus-demo -/opt/campus-delivery -/var/lib/campus-delivery -/etc/campus-delivery
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+IPAddressDeny=link-local 172.16.0.0/12 10.0.0.0/8 192.168.0.0/16
+MemoryMax=768M
+CPUQuota=75%
+TasksMax=200
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
